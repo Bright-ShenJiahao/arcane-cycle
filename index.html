@@ -63,7 +63,7 @@ body.touch .tb{display:flex}
 瞄个大概方向就行，靠近的哥布林会自动修正命中<br>靠近宝箱自动开启；Q 或「药水」按钮喝药；站进蓝色光柱撤离</p>
 <button id="go">开始</button></div>
 <script type="module">
-import * as THREE from 'lib/three.module.min.js';
+import * as THREE from './lib/three.module.min.js';
 const $=id=>document.getElementById(id);
 const R=(a,b)=>a+Math.random()*(b-a),RI=(a,b)=>Math.floor(R(a,b+1)),PICK=a=>a[Math.random()*a.length|0];
 const TOUCH=matchMedia('(pointer: coarse)').matches;if(TOUCH)document.body.classList.add('touch');
