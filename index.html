@@ -61,7 +61,7 @@ body.touch .tb{display:flex}
 <body>
 <canvas id="c"></canvas>
 <button id="muteBtn" aria-label="静音切换" title="静音 / 取消静音 (N)"></button>
-<div id="hud"><div id="bot"><div id="spl"></div><div id="hp"><i></i><span></span></div><div id="mp"><i></i><span></span></div></div><div id="info"></div><div id="time">0:00</div><div id="msg"></div><div id="bag"></div><div id="hint"></div><div id="arw"><i></i></div><div id="bar"><i></i></div><div id="chg" style="position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:18px;color:#a8d8ff;text-shadow:2px 2px 0 #000"></div><div id="hurt"></div></div>
+<div id="hud"><div id="bot"><div id="spl"></div><div id="hp"><i></i><span></span></div><div id="mp"><i></i><span></span></div></div><div id="info"></div><div id="time">0:00</div><div id="msg"></div><div id="bag"></div><div id="timeweather" style="position:absolute;right:12px;top:66px;font-size:12px;color:#c8d4e0;text-shadow:2px 2px #000"></div><div id="hint"></div><div id="arw"><i></i></div><div id="bar"><i></i></div><div id="chg" style="position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:18px;color:#a8d8ff;text-shadow:2px 2px 0 #000"></div><div id="hurt"></div></div>
 <div class="stk" id="sL"><i></i></div><div class="stk" id="sR"><i></i></div>
 <button class="tb" id="bDs" style="right:14px;top:45%">翻滚</button><button class="tb" id="bPt" style="right:14px;top:calc(45% - 76px)">药水</button>
 <div id="camp" class="hide"><h1 id="stnT">营地</h1><p id="stnD" style="margin:0;font-size:14px;color:#c8b898"></p><div class="gem" id="gem"></div><div id="ups"></div>
@@ -94,15 +94,15 @@ const camera=new THREE.PerspectiveCamera(40,1,1,200);
 function fit(){renderer.setSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS),false);edgeSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS));camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camK=camera.aspect<1.4?Math.pow(1.4/camera.aspect,.75):1;}
 /* 像素描边：仿 three.js RenderPixelatedPass，用法线和深度在棱角处加亮边、轮廓加暗边；人物贴片和透明特效不参与 */
 let rtB,rtN;const nrmMat=new THREE.MeshNormalMaterial();
-const edgeMat=new THREE.ShaderMaterial({uniforms:{tD:{value:null},tDep:{value:null},tN:{value:null},res:{value:new THREE.Vector4()},nS:{value:.35},dS:{value:.45},cn:{value:1},cf:{value:200}},
+const edgeMat=new THREE.ShaderMaterial({uniforms:{tD:{value:null},tDep:{value:null},tN:{value:null},res:{value:new THREE.Vector4()},nS:{value:.35},dS:{value:.45},cn:{value:1},cf:{value:200},rage:{value:0},rageStart:{value:.3},rageEnd:{value:.66}},
  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
- fragmentShader:`uniform sampler2D tD,tDep,tN;uniform vec4 res;uniform float nS,dS,cn,cf;varying vec2 vUv;
+ fragmentShader:`uniform sampler2D tD,tDep,tN;uniform vec4 res;uniform float nS,dS,cn,cf,rage,rageStart,rageEnd;varying vec2 vUv;
  float gd(int x,int y){float d=texture2D(tDep,vUv+vec2(x,y)*res.zw).r;return cn*cf/(cf-d*(cf-cn));}
  vec3 gn(int x,int y){return texture2D(tN,vUv+vec2(x,y)*res.zw).rgb*2.-1.;}
  float dEdge(float d){float f=0.;f+=clamp(gd(1,0)-d,0.,1.);f+=clamp(gd(-1,0)-d,0.,1.);f+=clamp(gd(0,1)-d,0.,1.);f+=clamp(gd(0,-1)-d,0.,1.);return floor(smoothstep(.25,.5,f)*2.)/2.;}
  float nb(int x,int y,float d,vec3 n){float dd=gd(x,y)-d;vec3 m=gn(x,y);float nd=dot(n-m,vec3(1.,1.,1.));float ni=clamp(smoothstep(-.01,.01,nd),0.,1.);float di=clamp(sign(dd*.25+.0025),0.,1.);return (1.-dot(n,m))*di*ni;}
  float nEdge(float d,vec3 n){float f=nb(0,-1,d,n)+nb(0,1,d,n)+nb(-1,0,d,n)+nb(1,0,d,n);return step(.1,f);}
- void main(){vec4 c=texture2D(tD,vUv);float d=gd(0,0);vec3 n=gn(0,0);float de=d<150.?dEdge(d):0.;float ne=length(n)>.5?nEdge(d,n):0.;float k=de>0.?(1.-dS*de):(1.+nS*ne);vec3 col=c.rgb*k;float lum=dot(col,vec3(.3,.59,.11));col=mix(col*vec3(.86,.92,1.14),col*vec3(1.05,1.,.92),smoothstep(.04,.35,lum));vec2 vq=vUv-.5;col*=1.-dot(vq,vq)*.55;gl_FragColor=vec4(col,1.);
+ void main(){vec4 c=texture2D(tD,vUv);float d=gd(0,0);vec3 n=gn(0,0);float de=d<150.?dEdge(d):0.;float ne=length(n)>.5?nEdge(d,n):0.;float k=de>0.?(1.-dS*de):(1.+nS*ne);vec3 col=c.rgb*k;float lum=dot(col,vec3(.3,.59,.11));col=mix(col*vec3(.86,.92,1.14),col*vec3(1.05,1.,.92),smoothstep(.04,.35,lum));vec2 vq=vUv-.5;col*=1.-dot(vq,vq)*.55;col=mix(col,vec3(.55,.07,.04),rage*smoothstep(rageStart,rageEnd,length(vq)));gl_FragColor=vec4(col,1.);
  #include <colorspace_fragment>
  }`,depthTest:false,depthWrite:false});
 const edgeQuad=new THREE.Mesh(new THREE.PlaneGeometry(2,2),edgeMat),edgeScene=new THREE.Scene(),edgeCam=new THREE.OrthographicCamera(-1,1,1,-1,0,1);edgeScene.add(edgeQuad);
@@ -283,10 +283,72 @@ const hitWall=(x,z,r)=>solidAt(x-r,z-r)||solidAt(x+r,z-r)||solidAt(x-r,z+r)||sol
 function moveBody(o,dx,dz){if(!hitWall(o.x+dx,o.z,o.r))o.x+=dx;if(!hitWall(o.x,o.z+dz,o.r))o.z+=dz;}
 
 /* ============ 灯光：傍晚斜阳 + 营地篝火 + 法球微光 ============ */
-scene.add(STY?new THREE.HemisphereLight('#90a8d8','#34405a',1.7):new THREE.HemisphereLight('#b8b0a0','#3a3020',1.1));
+const hemi=STY?new THREE.HemisphereLight('#90a8d8','#34405a',1.7):new THREE.HemisphereLight('#b8b0a0','#3a3020',1.1);scene.add(hemi);
 const sun=new THREE.DirectionalLight(STY?'#ffa060':'#ffcf90',STY?2.4:2.6);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-42,right:42,top:42,bottom:-42,near:1,far:90});scene.add(sun,sun.target);
 const FIREL=[0,1,2].map(()=>{const l=new THREE.PointLight('#ff7a20',12,STY?17:12,1.4);scene.add(l);return l;});
 const castL=new THREE.PointLight('#80b8ff',0,7,1.5);scene.add(castL);
+
+/* ============ 时间与天气：仅渲染，不参与玩法 ============ */
+const TIMEWEATHER={
+  secondsPerPeriod:180,
+  periods:[
+    {name:'清晨',sun:[30,8,-14],color:'#ffd0a0',power:1.6,sky:'#b6b4d8',ground:'#565064',ambient:1.35,bg:'#73768f',fog:'#b8aabb',night:0},
+    {name:'上午',sun:[24,28,-12],color:'#fff2da',power:2.5,sky:'#b8d6f4',ground:'#596653',ambient:1.7,bg:'#8daec9',fog:'#b4c9d4',night:0},
+    {name:'正午',sun:[0,38,-5],color:'#ffffff',power:2.8,sky:'#c4def4',ground:'#626b58',ambient:1.85,bg:'#92b7d5',fog:'#c1d4de',night:0},
+    {name:'下午',sun:[-24,26,-12],color:'#ffe2ab',power:2.5,sky:'#adc3dd',ground:'#555b50',ambient:1.7,bg:'#8498b3',fog:'#b0b8c7',night:0},
+    {name:'傍晚',sun:[-30,11,-14],color:STY?'#ffa060':'#ffcf90',power:STY?2.4:2.6,sky:STY?'#90a8d8':'#b8b0a0',ground:STY?'#34405a':'#3a3020',ambient:STY?1.7:1.1,bg:STY?'#1e2238':'#3a3226',fog:STY?'#2a2e4a':'#4a4030',night:0},
+    {name:'深夜',sun:[24,22,14],color:'#c6dcff',power:.25,sky:'#344c7c',ground:'#182238',ambient:.65,bg:'#090f23',fog:'#182541',night:1}
+  ],
+  weather:{
+    clear:{name:'晴',weight:.4,sun:1,near:60,far:120,cool:0,mist:0,shadow:1,waterSpeed:3},
+    mist:{name:'薄雾',weight:.3,sun:.5,near:14,far:48,cool:0,mist:.48,shadow:.45,waterSpeed:3},
+    rain:{name:'下雨',weight:.3,sun:.12,near:32,far:80,cool:.22,mist:.16,shadow:.12,waterSpeed:9}
+  },
+  rain:{count:650,radius:25,height:23,speed:22,length:.65,opacity:.4,color:'#a9c5e4',drift:2},
+  lamp:{color:'#fff1d4',power:5,distance:8,decay:1.5},
+  rage:{strength:.14,start:.30,end:.66}
+};
+let departure=null;
+function planDeparture(){
+  const r=Math.random();let sum=0,weather='clear';
+  for(const [key,w] of Object.entries(TIMEWEATHER.weather)){sum+=w.weight;if(r<sum){weather=key;break;}}
+  departure={tod0:Math.floor(Math.random()*TIMEWEATHER.periods.length),weather};
+  return departure;
+}
+const nightLamp=new THREE.PointLight(TIMEWEATHER.lamp.color,0,TIMEWEATHER.lamp.distance,TIMEWEATHER.lamp.decay);scene.add(nightLamp);
+const rainGeometry=new THREE.BufferGeometry(),rainPositions=new Float32Array(TIMEWEATHER.rain.count*6);
+const rainSeeds=Array.from({length:TIMEWEATHER.rain.count},()=>[Math.random(),Math.random(),Math.random()]);
+rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
+const rainLines=new THREE.LineSegments(rainGeometry,new THREE.LineBasicMaterial({color:TIMEWEATHER.rain.color,transparent:true,opacity:TIMEWEATHER.rain.opacity,depthWrite:false}));
+rainLines.frustumCulled=false;rainLines.visible=false;scene.add(rainLines);
+const twB=new THREE.Color(),twCool=new THREE.Color('#85a8d0'),twMist=new THREE.Color('#d2d5db');
+function drawTimeWeather(){
+  const wild=MODE==='wild',periods=TIMEWEATHER.periods;
+  const phase=wild?((Number(S.tod0)||0)+S.t/TIMEWEATHER.secondsPerPeriod)%periods.length:4;
+  const index=(Math.floor(phase)+periods.length)%periods.length,a=periods[index],b=periods[(index+1)%periods.length];
+  const f=wild?phase-Math.floor(phase):0,k=f*f*(3-2*f),mix=(x,y)=>x+(y-x)*k;
+  const w=TIMEWEATHER.weather[wild?S.weather:'clear']||TIMEWEATHER.weather.clear;
+  const color=(out,x,y,cool=0,mist=0)=>{out.set(x).lerp(twB.set(y),k);if(cool)out.lerp(twCool,cool);if(mist)out.lerp(twMist,mist);};
+  color(sun.color,a.color,b.color,w.cool);sun.intensity=mix(a.power,b.power)*w.sun;
+  sun.position.set(P.x+mix(a.sun[0],b.sun[0]),mix(a.sun[1],b.sun[1]),P.z+mix(a.sun[2],b.sun[2]));sun.target.position.set(P.x,0,P.z);
+  color(hemi.color,a.sky,b.sky,w.cool);color(hemi.groundColor,a.ground,b.ground,w.cool);hemi.intensity=mix(a.ambient,b.ambient);
+  color(scene.background,a.bg,b.bg,w.cool);color(scene.fog.color,a.fog,b.fog,w.cool,w.mist);
+  scene.fog.near=w.near;scene.fog.far=w.far;
+  // 定向投影和脚底接触影只改变可见浓度。
+  sun.shadow.intensity=w.shadow*(1-mix(a.night,b.night)*.65);
+  shadowMat.opacity=.35*w.shadow*(1-mix(a.night,b.night)*.7);
+  nightLamp.intensity=wild?mix(a.night,b.night)*TIMEWEATHER.lamp.power:0;nightLamp.position.set(P.x,1.8,P.z);
+  rainLines.visible=wild&&S.weather==='rain';
+  if(rainLines.visible){const r=TIMEWEATHER.rain;rainLines.position.set(camera.position.x,0,camera.position.z-camOff.z*camK);
+    rainSeeds.forEach(([x,y,z],i)=>{const h=((y*r.height-S.t*r.speed)%r.height+r.height)%r.height,px=(x-.5)*r.radius*2+S.t*r.drift%r.radius,pz=(z-.5)*r.radius*2;
+      const off=i*6;rainPositions.set([((px+r.radius)%(r.radius*2)+r.radius*2)%(r.radius*2)-r.radius,h,pz,((px+r.radius)%(r.radius*2)+r.radius*2)%(r.radius*2)-r.radius-.08,h+r.length,pz],off);
+    });rainGeometry.attributes.position.needsUpdate=true;
+  }
+  edgeMat.uniforms.rage.value=wild&&S.rage?TIMEWEATHER.rage.strength:0;
+  edgeMat.uniforms.rageStart.value=TIMEWEATHER.rage.start;edgeMat.uniforms.rageEnd.value=TIMEWEATHER.rage.end;
+  $('timeweather').textContent=wild?a.name+' · '+w.name:''; 
+}
+
 let fireSprites=[];
 function makeFires(){for(const s of fireSprites)scene.remove(s);fireSprites=fires.map(([x,z])=>{if(PROP){const s=new THREE.Object3D();s.position.set(x,0,z);scene.add(s);s.userData.fs=null;if(STY){const h=new THREE.Sprite(new THREE.SpriteMaterial({map:HALO,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,color:'#ff8030',opacity:.55}));h.scale.set(5,5,1);h.position.set(0,.9,0);s.add(h);}return s;}const fs=[0,1,2].map(i=>tex(12,16,(g)=>{const hh=8+i;for(let y=0;y<hh;y++){const w=Math.max(1,(hh-y)/hh*6+R(-1,1));fr(g,6-w/2,14-y,w,1,y<3?'#ff6020':y<6?'#ffa030':'#ffe080');}}));const s=new THREE.Sprite(new THREE.SpriteMaterial({map:fs[0],transparent:true}));s.center.set(.5,0);s.scale.set(.9,1.2,1);s.position.set(x,.05,z);s.userData.fs=fs;scene.add(s);if(STY){const h=new THREE.Sprite(new THREE.SpriteMaterial({map:HALO,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,color:'#ff8030',opacity:.55}));h.scale.set(5,5,1);h.position.set(x,.8,z);s.add(h);h.position.set(0,.6,0);h.scale.set(5/.9,5/1.2,1);}return s;});}
 const HALO=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');const gr=g.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.35)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,32,32);const t=new THREE.CanvasTexture(c);return t;})();
@@ -847,9 +909,9 @@ let META={gem:0,lv:{dmg:0,hp:0,pot:0},name:'',loop:1,seen:0};try{const m=JSON.pa
 const NAME=()=>META.name||'旅人';
 function saveMeta(){try{localStorage.setItem('wildmage',JSON.stringify(META));}catch(e){}}
 let STNOPEN=null;
-function openStation(st){STNOPEN=st;running=false;AUDIO.stopLoops();keys={};mouse.down=false;if(P)P.ch=-1;$('camp').classList.remove('hide');$('stnT').textContent=st.n;$('gem').textContent=`仓库魔晶：${META.gem}`;
+function openStation(st){if(st.id==='portal'&&!departure)planDeparture();STNOPEN=st;running=false;AUDIO.stopLoops();keys={};mouse.down=false;if(P)P.ch=-1;$('camp').classList.remove('hide');$('stnT').textContent=st.n;$('gem').textContent=`仓库魔晶：${META.gem}`;
   const ids={staff:['dmg'],charm:['hp'],alch:['pot']}[st.id]||[];
-  $('stnD').textContent=st.id==='portal'?`带上 ${1+META.lv.pot} 瓶药水、5 系法术，传送进荒野。搜宝箱，站进蓝色光柱撤离；倒下会丢掉背包。`:st.id==='store'?'带回来的魔晶都存在这里。以后可以存放战利品。':st.txt;
+  $('stnD').textContent=st.id==='portal'?`这次：${TIMEWEATHER.weather[departure.weather].name} · ${TIMEWEATHER.periods[departure.tod0].name}出发。带上 ${1+META.lv.pot} 瓶药水、5 系法术，传送进荒野。搜宝箱，站进蓝色光柱撤离；倒下会丢掉背包。`:st.id==='store'?'带回来的魔晶都存在这里。以后可以存放战利品。':st.txt;
   $('ups').innerHTML=UPS.filter(u=>ids.includes(u.id)).map(u=>{const l=META.lv[u.id]||0,c=u.c(l),mx=l>=u.max;return `<div class="up"><b>${u.n} Lv${l}</b>${u.d}<br><button data-u="${u.id}" ${mx||META.gem<c?'disabled':''}>${mx?'已满级':'升级 · '+c+' 魔晶'}</button></div>`;}).join('');
   for(const b of $('ups').querySelectorAll('button'))b.onclick=()=>{const u=UPS.find(x=>x.id===b.dataset.u),l=META.lv[u.id]||0,c=u.c(l);if(META.gem<c||l>=u.max)return;META.gem-=c;META.lv[u.id]=l+1;AUDIO.sfx('upgrade');saveMeta();openStation(st);};
   $('depart').style.display=st.id==='portal'?'':'none';}
@@ -860,14 +922,14 @@ $('hint').onclick=()=>{const st=nearStation();if(st&&running)openStation(st);};
 let DIED=0;
 function loopSplash(t){const f=$('loopFx');$('loopTxt').innerHTML=t;f.style.opacity=1;setTimeout(()=>f.style.opacity=0,1800);}
 function enterCamp(){if(DIED){DIED=0;loopSplash(`第 ${META.loop} 次轮回<br><small style="font-size:16px;color:#8090a0">你在塔下醒来</small>`);}MODE='camp';MW=MH=CAMP_N;AUDIO.stopLoops();AUDIO.playBgm('camp');$('ov').classList.add('hide');$('camp').classList.add('hide');STNOPEN=null;reset();P.x=18.5;P.z=21;drawSpl();running=true;say(`第 ${META.loop||1} 次轮回 · 走到建筑前按 E`);}
-$('depart').onclick=()=>{if(!HERO)return;MODE='wild';MW=MH=WILD_N;$('camp').classList.add('hide');STNOPEN=null;reset();drawSpl();running=true;AUDIO.playBgm('wild');say('搜宝箱，找蓝色光柱撤离！');};
+$('depart').onclick=()=>{if(!HERO)return;if(!departure)planDeparture();S.tod0=departure.tod0;S.weather=departure.weather;MODE='wild';MW=MH=WILD_N;$('camp').classList.add('hide');STNOPEN=null;reset();drawSpl();running=true;AUDIO.playBgm('wild');say('搜宝箱，找蓝色光柱撤离！');};
 function reset(){
   AUDIO.stopLoops();
   for(const z of Z)dropActor(z.a);for(const b of B)scene.remove(b.s,...b.tr);for(const f of FX)scene.remove(f.s);for(const d of DROPS)scene.remove(d.s);
   Z=[];B=[];FX=[];DROPS=[];EV.length=0;buildWorld();makeFires();
   if(P)dropActor(P.a);
   const mhp=100+META.lv.hp*20;P={x:MW/2,z:MH/2,r:.3,hp:mhp,mhp,bag:0,pot:1+META.lv.pot,ex:0,mp:100,mmp:100,sp:0,ch:-1,aim:0,cd:0,inv:0,walk:0,kills:0,dt:0,dcd:0,dvx:0,dvz:0,hurtT:0,castT:0,anT:0,a:actor(1)};
-  S={t:0,spawnT:0,wave:1,shake:0,msgT:0,T:600};
+  S={t:0,spawnT:0,wave:1,shake:0,msgT:0,T:600,tod0:MODE==='wild'?departure.tod0:4,weather:MODE==='wild'?departure.weather:'clear'};departure=null;
 }
 function say(t){const m=$('msg');m.textContent=t;m.style.opacity=1;S.msgT=1.4;}
 function spawn(){for(let tries=0;tries<20;tries++){const a=R(0,6.283),d=R(24,32),x=P.x+Math.cos(a)*d,z=P.z+Math.sin(a)*d;
@@ -1000,10 +1062,10 @@ function draw(dt){
   // 镜头
   look.set(P.x+Math.cos(P.aim)*1.5,0,P.z+Math.sin(P.aim)*1.2);const sh=S.shake;S.shake*=.85;
   camera.position.lerp(tmpV.copy(look).addScaledVector(camOff,camK).add(new THREE.Vector3(R(-sh,sh),R(-sh,sh),0)),Math.min(1,dt*6));camera.lookAt(camera.position.x,0,camera.position.z-camOff.z*camK);
-  sun.position.set(P.x-30,11,P.z-14);sun.target.position.set(P.x,0,P.z);
+  drawTimeWeather();
   const near=fires.map((p,i)=>[i,(p[0]-P.x)**2+(p[1]-P.z)**2]).sort((a,b)=>a[1]-b[1]);FIREL.forEach((l,k)=>{const n=near[k];if(n){l.position.set(fires[n[0]][0],1.2,fires[n[0]][1]);l.intensity=(STY?20:11)+Math.sin(S.t*17+k)*2+Math.sin(S.t*7.3)*2;}else l.intensity=0;});
   fireSprites.forEach(s=>{if(s.userData.fs)s.material.map=s.userData.fs[(S.t*10|0)%3];});
-  if(PROP){const fi=(S.t*8|0)%4;for(const f of FIREA)f.material.map=PROP.fire[fi].t;if(WATERM){const wi=(S.t*3|0)%4;WATERM.map=PROP.water[wi].t;}if(PORTAL)PORTAL.material.map=PROP.portal[(S.t*6|0)%4].t;}
+  if(PROP){const fi=(S.t*8|0)%4;for(const f of FIREA)f.material.map=PROP.fire[fi].t;if(WATERM){const wi=(S.t*(MODE==='wild'?(TIMEWEATHER.weather[S.weather]||TIMEWEATHER.weather.clear).waterSpeed:3)|0)%4;WATERM.map=PROP.water[wi].t;}if(PORTAL)PORTAL.material.map=PROP.portal[(S.t*6|0)%4].t;}
   occlude(dt);castL.intensity*=.8;if(P.ch>.2&&running){light(P.x+Math.cos(P.aim)*.6,P.z+Math.sin(P.aim)*.6,SP[P.sp].c,P.ch>=CHG?18+Math.sin(S.t*30)*6:P.ch/CHG*14);}
   $('hp').firstChild.style.width=Math.max(0,P.hp)/P.mhp*100+'%';$('hp').lastChild.textContent=`${Math.max(0,P.hp|0)}/${P.mhp}`;$('mp').firstChild.style.width=P.mp/P.mmp*100+'%';$('mp').lastChild.textContent=`${P.mp|0}/${P.mmp}`;{const left=Math.max(0,S.T-S.t);$('time').style.display=MODE==='camp'?'none':'';const ns=nearStation();$('hint').style.display=ns&&running?'block':'none';if(ns)$('hint').textContent=(TOUCH?'点这里：':'按 E：')+ns.n;$('time').textContent=S.rage?'狂暴！':`${left/60|0}:${(left%60|0).toString().padStart(2,'0')}`;}$('info').textContent=MODE==='camp'?'营地':`击倒 ${P.kills}　第 ${S.wave} 波`;$('bag').innerHTML=MODE==='camp'?`仓库魔晶 ${META.gem}`:`背包魔晶 ${P.bag}<br>药水 ${P.pot}（Q）`;$('bPt').textContent='药水'+P.pot;
   {const dx=EX.x-P.x,dz=EX.z-P.z,d=Math.hypot(dx,dz),a=$('arw');if(d<6||MODE==='camp')a.style.display='none';else{a.style.display='block';const rr=Math.min(innerWidth,innerHeight)*.28;a.style.transform=`translate(${Math.cos(Math.atan2(dz,dx))*rr}px,${Math.sin(Math.atan2(dz,dx))*rr}px) rotate(${Math.atan2(dz,dx)}rad)`;}
