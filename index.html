@@ -31,6 +31,12 @@ canvas#c{position:absolute;inset:0;width:100vw;height:100vh;image-rendering:pixe
 #ov p{margin:0;font-size:15px;line-height:1.7;color:#c8b898;max-width:90vw}
 #ov button{font:inherit;font-size:20px;padding:10px 34px;background:#d8a030;color:#2a1608;border:none;box-shadow:inset 0 0 0 3px #5a3008,0 4px 0 #3a2008;cursor:pointer}
 .hide{display:none!important}
+#intro{position:absolute;inset:0;z-index:8;background:#060608;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;padding:20px;box-sizing:border-box}
+#introTxt{font-size:20px;line-height:2;color:#e0d8c8;max-width:640px;min-height:120px;white-space:pre-line}
+#intro button{font:inherit;font-size:18px;padding:8px 30px;background:#d8a030;color:#2a1608;border:none;box-shadow:inset 0 0 0 3px #5a3008;cursor:pointer}
+#nm{font:inherit;font-size:20px;padding:6px 10px;width:200px;text-align:center;background:#1a1612;color:#ffe0a0;border:2px solid #d8a030}
+#loopFx{position:absolute;inset:0;z-index:7;background:#000;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .6s}
+#loopTxt{font-size:30px;color:#a8d8ff;text-shadow:0 0 12px #3a78e0;letter-spacing:4px;text-align:center;line-height:1.8}
 #camp{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:radial-gradient(#2a2014,#0a0806);padding:16px;box-sizing:border-box;text-align:center}
 #camp h1{margin:0;font-size:30px;color:#ffd060;text-shadow:3px 3px 0 #000}
 #camp .gem{font-size:18px;color:#a8d8ff}
@@ -61,8 +67,10 @@ body.touch .tb{display:flex}
 <div id="camp" class="hide"><h1 id="stnT">营地</h1><p id="stnD" style="margin:0;font-size:14px;color:#c8b898"></p><div class="gem" id="gem"></div><div id="ups"></div>
 <p style="margin:0;font-size:13px;color:#8a7a60;max-width:90vw">进荒野搜宝箱拿魔晶，到蓝色光柱撤离才能带回来。倒下就全丢。</p>
 <button class="go" id="depart">整理完毕 · 出发</button><button class="go" id="stnX" style="background:#5a4a38;color:#e8d8b8">离开（Esc）</button></div>
+<div id="intro" class="hide"><div id="introTxt"></div><div id="nameBox" class="hide"><p style="margin:0 0 8px">你的名字？</p><input id="nm" maxlength="10" placeholder="旅人"></div><button id="introGo">继续</button><small style="color:#706050">Esc 跳过</small></div>
+<div id="loopFx"><div id="loopTxt"></div></div>
 <div id="ov"><h1>奥术轮回</h1>
-<p>哥布林占领了精灵的荒野。小凛，用法球把它们轰回去。<br>
+<p>你被困在游戏机里的奥术空间。打败荒野深处的魔王，才能回去。<br>
 电脑：WASD 移动，鼠标瞄准；单击左键普通施法，按住蓄力（吟唱）松开放强化法术；1–5 切换法术；空格翻滚<br>
 手机：左半屏拖动移动；右半屏拖向一个方向，松手施法，按住不放蓄力；底部按钮切换法术<br>
 瞄个大概方向就行，靠近的哥布林会自动修正命中<br>靠近宝箱自动开启；Q 或「药水」按钮喝药；站进蓝色光柱撤离</p>
@@ -116,17 +124,17 @@ function stoneTex(){return tex(16,16,(g)=>{fr(g,0,0,16,16,'#6a6e66');for(const [
 function woodTex(){return tex(16,16,(g)=>{fr(g,0,0,16,16,'#6a4628');for(let x=0;x<16;x+=4){fr(g,x,0,1,16,'#4a2e18');fr(g,x+2,RI(0,12),1,3,'#7a5634');}},true);}
 function hideTex(){return tex(16,16,(g)=>{fr(g,0,0,16,16,'#8a6a48');for(let i=0;i<10;i++)fr(g,RI(0,14),RI(0,14),2,1,PICK(['#7a5a3a','#9a7a56']));fr(g,0,7,16,1,'#5a3e24');fr(g,7,0,1,16,'#5a3e24');},true);}
 
-/* ============ 素材：小凛（法杖）、哥布林、法球特效 ============ */
+/* ============ 素材：主角（法杖）、哥布林、法球特效 ============ */
 const loadImg=src=>new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;});
 const getJSON=src=>fetch(src).then(r=>r.json()).catch(()=>null);
 function crop(img,x,y,w,h){const t=tex(w,h,g=>g.drawImage(img,x,y,w,h,0,0,w,h));return t;}
-const U=1.75/42;   // 1 像素 = 多少世界单位（小凛待机约 42 像素高 ≈ 1.75）
+const U=1.75/42;   // 1 像素 = 多少世界单位（主角待机约 42 像素高 ≈ 1.75）
 let HERO=null,RIN=null,PROP=null,GOB={},FXA={},TXI={},TXD={};
 function imgTex(n,rep){const im=TXI[n];if(!im)return null;const t=new THREE.Texture(im);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.colorSpace=THREE.SRGBColorSpace;if(rep)t.wrapS=t.wrapT=THREE.RepeatWrapping;t.needsUpdate=true;return t;}
 async function loadArt(){
   const [ai,aj]=await Promise.all([loadImg('art/heroFNew/atlas.png'),getJSON('art/heroFNew/atlas.json')]);
   HERO={};for(const k of ['idle','run','roll','hurt','dead','point'])HERO[k]=(aj.f['hero:staff.'+k]||[]).map(([x,y,w,h,ax,ay])=>({t:crop(ai,x,y,w,h),w,h,ax,ay}));
-  // 小凛三方向（正面/背面/侧面）；正面的施法、蓄力、翻滚、受伤、倒地暂借侧面帧
+  // 主角三方向（正面/背面/侧面）；正面的施法、蓄力、翻滚、受伤、倒地暂借侧面帧
   const [ri,rj]=await Promise.all([loadImg('art/wild3d/rin/atlas.png'),getJSON('art/wild3d/rin/atlas.json')]);
   if(ri&&rj){const u=1.75/rj.front.idle[0][3];RIN={};for(const d of ['front','back','side']){RIN[d]={};for(const a of Object.keys(rj[d]))RIN[d][a]=rj[d][a].map(([x,y,w,h,ax,ay])=>({t:crop(ri,x,y,w,h),w,h,ax,ay,u}));}
     for(const a of ['cast','charge','roll','hurt','dead'])RIN.front[a]=RIN.side[a];}
@@ -358,7 +366,7 @@ const SFX={
     boom_water:{throttle:50,layers:[{p:[.45,0,420,.005,.03,.12,0,1.1,12,-14,0,0,0,.5,0,.05,0,.65,.03]}]},
     boom_thunder:{throttle:55,layers:[{p:[.48,0,1150,.003,.03,.12,2,1.6,-18,0,0,0,0,.9,0,.35,.03,.65,.03]}]},
     boom_earth:{throttle:55,layers:[{p:[.56,0,115,.005,.05,.16,2,1.5,-7,0,0,0,0,.6,0,.15,0,.75,.04]}]},
-    // 哥布林与小凛
+    // 哥布林与主角
     gob_die:{throttle:50,layers:[{p:[.44,0,520,.005,.04,.16,2,1.4,-16,-6,-90,.05,0,.12,18,.1,0,.7,.04]}]},
     boar_die:{throttle:80,layers:[{p:[.66,0,180,.01,.09,.26,2,1.6,-7,-2,-45,.09,0,.35,10,.15,0,.75,.08]}]},
     rin_hurt:{throttle:120,layers:[
@@ -835,7 +843,8 @@ const AUDIO=(()=>{
 
 /* ============ 局外：营地存档 ============ */
 const UPS=[{id:'dmg',n:'法杖淬炼',d:'法球伤害 +15%',c:l=>20+l*20,max:5},{id:'hp',n:'精灵护符',d:'生命上限 +20',c:l=>15+l*15,max:5},{id:'pot',n:'炼金台',d:'出发多带 1 瓶药水',c:l=>25+l*25,max:3}];
-let META={gem:0,lv:{dmg:0,hp:0,pot:0}};try{const m=JSON.parse(localStorage.getItem('wildmage')||'null');if(m&&m.lv)META=m;}catch(e){}
+let META={gem:0,lv:{dmg:0,hp:0,pot:0},name:'',loop:1,seen:0};try{const m=JSON.parse(localStorage.getItem('wildmage')||'null');if(m&&m.lv)META=Object.assign(META,m);}catch(e){}
+const NAME=()=>META.name||'旅人';
 function saveMeta(){try{localStorage.setItem('wildmage',JSON.stringify(META));}catch(e){}}
 let STNOPEN=null;
 function openStation(st){STNOPEN=st;running=false;AUDIO.stopLoops();keys={};mouse.down=false;if(P)P.ch=-1;$('camp').classList.remove('hide');$('stnT').textContent=st.n;$('gem').textContent=`仓库魔晶：${META.gem}`;
@@ -848,7 +857,9 @@ function closeStation(){STNOPEN=null;$('camp').classList.add('hide');running=tru
 $('stnX').onclick=closeStation;
 function nearStation(){if(MODE!=='camp'||!P)return null;let b=null,bd=2.3;for(const st of STN){const d=Math.hypot(st.x-P.x,st.z-P.z);if(d<bd){bd=d;b=st;}}return b;}
 $('hint').onclick=()=>{const st=nearStation();if(st&&running)openStation(st);};
-function enterCamp(){MODE='camp';MW=MH=CAMP_N;AUDIO.stopLoops();AUDIO.playBgm('camp');$('ov').classList.add('hide');$('camp').classList.add('hide');STNOPEN=null;reset();P.x=18.5;P.z=21;drawSpl();running=true;say('回到营地。走到建筑前按 E');}
+let DIED=0;
+function loopSplash(t){const f=$('loopFx');$('loopTxt').innerHTML=t;f.style.opacity=1;setTimeout(()=>f.style.opacity=0,1800);}
+function enterCamp(){if(DIED){DIED=0;loopSplash(`第 ${META.loop} 次轮回<br><small style="font-size:16px;color:#8090a0">你在塔下醒来</small>`);}MODE='camp';MW=MH=CAMP_N;AUDIO.stopLoops();AUDIO.playBgm('camp');$('ov').classList.add('hide');$('camp').classList.add('hide');STNOPEN=null;reset();P.x=18.5;P.z=21;drawSpl();running=true;say(`第 ${META.loop||1} 次轮回 · 走到建筑前按 E`);}
 $('depart').onclick=()=>{if(!HERO)return;MODE='wild';MW=MH=WILD_N;$('camp').classList.add('hide');STNOPEN=null;reset();drawSpl();running=true;AUDIO.playBgm('wild');say('搜宝箱，找蓝色光柱撤离！');};
 function reset(){
   AUDIO.stopLoops();
@@ -961,10 +972,10 @@ function update(dt){
   for(const f of FX){f.t+=dt;f.s.material.map=FXA[f.anim][Math.min(3,f.t/f.T*4|0)];f.s.material.opacity=Math.min(1,(f.T-f.t)/f.T*3);if(f.t>=f.T)scene.remove(f.s);}FX=FX.filter(f=>f.t<f.T);
 }
 function result(h,t){const ov=$('ov');ov.classList.remove('hide');ov.querySelector('h1').textContent=h;ov.querySelector('p').innerHTML=t;ov.querySelector('button').textContent='回营地';}
-function over(){running=false;P.hp=0;AUDIO.stopLoops();AUDIO.sfx('rin_die');AUDIO.playBgm('defeat');setTimeout(()=>result('小凛倒下了',`背包里的 ${P.bag} 魔晶全部遗失……<br>击倒 ${P.kills} 只哥布林`),900);}
-function extract(){running=false;AUDIO.stopLoops();AUDIO.sfx('extract_ok');AUDIO.playBgm('victory');META.gem+=P.bag;saveMeta();result('撤离成功！',`带回 ${P.bag} 魔晶（仓库共 ${META.gem}）<br>用时 ${S.t/60|0}:${(S.t%60|0).toString().padStart(2,'0')}　击倒 ${P.kills} 只哥布林`);}
+function over(){running=false;P.hp=0;AUDIO.stopLoops();AUDIO.sfx('rin_die');AUDIO.playBgm('defeat');META.loop=(META.loop||1)+1;saveMeta();DIED=1;setTimeout(()=>result('你倒下了',`背包里的 ${P.bag} 魔晶全部遗失……<br>击倒 ${P.kills} 只哥布林`),900);}
+function extract(){running=false;AUDIO.stopLoops();AUDIO.sfx('extract_ok');AUDIO.playBgm('victory');META.gem+=P.bag;saveMeta();result(`${NAME()} 撤离成功！`,`带回 ${P.bag} 魔晶（仓库共 ${META.gem}）<br>用时 ${S.t/60|0}:${(S.t%60|0).toString().padStart(2,'0')}　击倒 ${P.kills} 只哥布林`);}
 
-// 遮挡：小凛走到高物体后面时，物体变半透明，同时显示小凛的淡蓝剪影
+// 遮挡：主角走到高物体后面时，物体变半透明，同时显示主角的淡蓝剪影
 let GHOST=null;
 function occlude(dt){let hid=false;for(const o of OCC){const behind=o.z>P.z&&o.z-P.z<o.h*.55+.5&&Math.abs(o.x-P.x)<o.w*.42;const tg=behind?.35:1;if(behind)hid=true;o.o+=(tg-o.o)*Math.min(1,dt*10);o.s.material.opacity=o.o;}
   if(!GHOST){GHOST=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthTest:false,depthWrite:false,color:'#8cc8ff',opacity:.4}));GHOST.renderOrder=999;scene.add(GHOST);}
@@ -972,7 +983,7 @@ function occlude(dt){let hid=false;for(const o of OCC){const behind=o.z>P.z&&o.z
 const camOff=new THREE.Vector3(0,30,15),look=new THREE.Vector3();
 function draw(dt){
   if(!HERO)return renderFrame();
-  // 小凛
+  // 主角
   let f,flip;
   if(RIN){const fa=P.dt>0?Math.atan2(P.dvz,P.dvx):P.aim,sn=Math.sin(fa),D=sn>.55?'front':sn<-.55?'back':'side',A=RIN[D];flip=(D==='side'||(D==='front'&&!(P.hp>0&&P.dt<=0&&P.hurtT<=0&&P.ch<=.2&&P.castT<=0)))&&Math.cos(fa)<0;
     if(P.hp<=0)f=A.dead[0];else if(P.dt>0)f=A.roll[Math.min(A.roll.length-1,(.26-P.dt)/.26*A.roll.length|0)];
@@ -1001,7 +1012,13 @@ function draw(dt){
   renderFrame();
 }
 function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(running)update(dt);if(P)draw(dt);requestAnimationFrame(loop);}
-$('go').onclick=()=>{if(!HERO)return;AUDIO.init();enterCamp();};
+const INTRO=['你在玩一台旧游戏机。','屏幕忽然亮起白光——你被吸了进去。','醒来时，你躺在一座残破的法师塔下。\n一个声音说：','「这里是奥术空间。被困在这里的人，会一直轮回。\n打败荒野深处的魔王，你才能回去。」'];
+let introI=0;
+function introStep(){if(introI<INTRO.length){$('introTxt').textContent=INTRO[introI++];if(introI===INTRO.length){$('nameBox').classList.remove('hide');setTimeout(()=>$('nm').focus(),50);$('introGo').textContent='开始';}return;}introEnd();}
+function introEnd(){META.name=($('nm').value||'').trim().slice(0,10);META.seen=1;saveMeta();$('intro').classList.add('hide');enterCamp();}
+$('introGo').onclick=introStep;
+addEventListener('keydown',e=>{if($('intro').classList.contains('hide'))return;if(e.code==='Escape')introEnd();else if(e.code==='Enter'||(e.code==='Space'&&document.activeElement!==$('nm')))introStep();});
+$('go').onclick=()=>{if(!HERO)return;AUDIO.init();if(!META.seen){$('ov').classList.add('hide');$('intro').classList.remove('hide');introI=0;introStep();return;}enterCamp();};
 $('go').textContent='载入中…';
 loadArt().then(()=>{$('go').textContent='进入营地';reset();camera.position.set(P.x,30,P.z+15);});
 requestAnimationFrame(loop);
