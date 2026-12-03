@@ -41,6 +41,7 @@ canvas#c{position:absolute;inset:0;width:100vw;height:100vh;image-rendering:pixe
 .up button:disabled{background:#5a4a38;color:#2a2018;cursor:default}
 #camp .go{font-size:22px;padding:10px 40px;margin-top:8px}
 @media (max-width:600px){.up{width:min(86vw,320px)}}
+#hint{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);padding:6px 16px;background:rgba(10,8,8,.8);box-shadow:inset 0 0 0 2px #d8a030;font-size:17px;color:#ffe0a0;display:none;pointer-events:auto;cursor:pointer;white-space:nowrap}
 #bag{position:absolute;right:12px;top:12px;font-size:16px;text-shadow:2px 2px 0 #000;color:#a8d8ff;text-align:right;line-height:1.5}
 #arw{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
 #arw i{position:absolute;left:-12px;top:-8px;width:0;height:0;border-left:24px solid #60d0ff;border-top:8px solid transparent;border-bottom:8px solid transparent;filter:drop-shadow(2px 2px 0 #000)}
@@ -54,12 +55,12 @@ body.touch .tb{display:flex}
 <body>
 <canvas id="c"></canvas>
 <button id="muteBtn" aria-label="静音切换" title="静音 / 取消静音 (N)"></button>
-<div id="hud"><div id="bot"><div id="spl"></div><div id="hp"><i></i><span></span></div><div id="mp"><i></i><span></span></div></div><div id="info"></div><div id="time">0:00</div><div id="msg"></div><div id="bag"></div><div id="arw"><i></i></div><div id="bar"><i></i></div><div id="chg" style="position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:18px;color:#a8d8ff;text-shadow:2px 2px 0 #000"></div><div id="hurt"></div></div>
+<div id="hud"><div id="bot"><div id="spl"></div><div id="hp"><i></i><span></span></div><div id="mp"><i></i><span></span></div></div><div id="info"></div><div id="time">0:00</div><div id="msg"></div><div id="bag"></div><div id="hint"></div><div id="arw"><i></i></div><div id="bar"><i></i></div><div id="chg" style="position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:18px;color:#a8d8ff;text-shadow:2px 2px 0 #000"></div><div id="hurt"></div></div>
 <div class="stk" id="sL"><i></i></div><div class="stk" id="sR"><i></i></div>
 <button class="tb" id="bDs" style="right:14px;top:45%">翻滚</button><button class="tb" id="bPt" style="right:14px;top:calc(45% - 76px)">药水</button>
-<div id="camp" class="hide"><h1>荒野营地</h1><div class="gem" id="gem"></div><div id="ups"></div>
+<div id="camp" class="hide"><h1 id="stnT">营地</h1><p id="stnD" style="margin:0;font-size:14px;color:#c8b898"></p><div class="gem" id="gem"></div><div id="ups"></div>
 <p style="margin:0;font-size:13px;color:#8a7a60;max-width:90vw">进荒野搜宝箱拿魔晶，到蓝色光柱撤离才能带回来。倒下就全丢。</p>
-<button class="go" id="depart">整理完毕 · 出发</button></div>
+<button class="go" id="depart">整理完毕 · 出发</button><button class="go" id="stnX" style="background:#5a4a38;color:#e8d8b8">离开（Esc）</button></div>
 <div id="ov"><h1>奥术轮回</h1>
 <p>哥布林占领了精灵的荒野。小凛，用法球把它们轰回去。<br>
 电脑：WASD 移动，鼠标瞄准；单击左键普通施法，按住蓄力（吟唱）松开放强化法术；1–5 切换法术；空格翻滚<br>
@@ -146,28 +147,30 @@ function actor(k=1){const s=new THREE.Sprite(new THREE.SpriteMaterial({transpare
 function dropActor(a){scene.remove(a.s,a.sh);a.s.material.dispose();}
 
 /* ============ 荒野地图：96×96 格 ============ */
-const MW=96,MH=96,GRASS=0,DIRT=1,WATER=2,ROCKY=3,MOSS=4,GT=16;
+let MODE='camp',MW=36,MH=36;const WILD_N=144,CAMP_N=36,GRASS=0,DIRT=1,WATER=2,ROCKY=3,MOSS=4,GT=16;
 let WMASK,OCC=[],FIREA=[],WATERM=null,PORTAL=null;let tile,solid,world,groundTex,groundCtx;const camps=[],fires=[],ruins=[];
 function buildWorld(){
   if(world)scene.remove(world);world=new THREE.Group();scene.add(world);camps.length=0;fires.length=0;ruins.length=0;OCC.length=0;
   tile=new Uint8Array(MW*MH);solid=new Uint8Array(MW*MH);
   const set=(x,y,v)=>{if(x>=0&&y>=0&&x<MW&&y<MH)tile[y*MW+x]=v;};
+  const trees=[],rocks=[],pillars=[],walls=[],arches=[];STN.length=0;
+  if(MODE==='camp'){campLayout(set,trees,rocks);}else{
   // 泥土小路：几条随机蜿蜒的路
-  for(let p=0;p<5;p++){let x=RI(5,MW-5),y=RI(5,MH-5),a=R(0,6.28);for(let i=0;i<120;i++){a+=R(-.35,.35);x+=Math.cos(a);y+=Math.sin(a);if(x<2||y<2||x>MW-3||y>MH-3)break;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)set(Math.round(x)+dx,Math.round(y)+dy,DIRT);}}
+  for(let p=0;p<8;p++){let x=RI(5,MW-5),y=RI(5,MH-5),a=R(0,6.28);for(let i=0;i<120;i++){a+=R(-.35,.35);x+=Math.cos(a);y+=Math.sin(a);if(x<2||y<2||x>MW-3||y>MH-3)break;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)set(Math.round(x)+dx,Math.round(y)+dy,DIRT);}}
   // 池塘
-  for(let p=0;p<4;p++){const cx=RI(12,MW-12),cy=RI(12,MH-12),r=R(2.5,4.5);if(Math.hypot(cx-MW/2,cy-MH/2)<12)continue;for(let y=cy-6;y<=cy+6;y++)for(let x=cx-6;x<=cx+6;x++){const d=Math.hypot(x-cx,(y-cy)*1.2);if(d<r){set(x,y,WATER);solid[y*MW+x]=1;}else if(d<r+1.2&&tile[y*MW+x]===GRASS)set(x,y,ROCKY);}}
-  const trees=[],rocks=[],pillars=[],walls=[],arches=[];
+  for(let p=0;p<9;p++){const cx=RI(12,MW-12),cy=RI(12,MH-12),r=R(2.5,4.5);if(Math.hypot(cx-MW/2,cy-MH/2)<12)continue;for(let y=cy-6;y<=cy+6;y++)for(let x=cx-6;x<=cx+6;x++){const d=Math.hypot(x-cx,(y-cy)*1.2);if(d<r){set(x,y,WATER);solid[y*MW+x]=1;}else if(d<r+1.2&&tile[y*MW+x]===GRASS)set(x,y,ROCKY);}}
   // 树丛
-  for(let c=0;c<16;c++){const cx=RI(4,MW-5),cy=RI(4,MH-5);if(Math.hypot(cx-MW/2,cy-MH/2)<10)continue;for(let i=0;i<RI(6,14);i++){const x=cx+RI(-5,5),y=cy+RI(-5,5);if(x>1&&y>1&&x<MW-2&&y<MH-2&&tile[y*MW+x]===GRASS&&!solid[y*MW+x]){trees.push([x,y,Math.random()<.55]);solid[y*MW+x]=1;}}for(let y=cy-6;y<=cy+6;y++)for(let x=cx-6;x<=cx+6;x++)if(x>0&&y>0&&x<MW&&y<MH&&tile[y*MW+x]===GRASS&&Math.hypot(x-cx,y-cy)<R(4,6.5))tile[y*MW+x]=MOSS;}
-  for(let i=0;i<60;i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(tile[y*MW+x]!==WATER&&!solid[y*MW+x]&&Math.hypot(x-MW/2,y-MH/2)>6){trees.push([x,y,Math.random()<.5]);solid[y*MW+x]=1;}}
+  for(let c=0;c<36;c++){const cx=RI(4,MW-5),cy=RI(4,MH-5);if(Math.hypot(cx-MW/2,cy-MH/2)<10)continue;for(let i=0;i<RI(6,14);i++){const x=cx+RI(-5,5),y=cy+RI(-5,5);if(x>1&&y>1&&x<MW-2&&y<MH-2&&tile[y*MW+x]===GRASS&&!solid[y*MW+x]){trees.push([x,y,Math.random()<.55]);solid[y*MW+x]=1;}}for(let y=cy-6;y<=cy+6;y++)for(let x=cx-6;x<=cx+6;x++)if(x>0&&y>0&&x<MW&&y<MH&&tile[y*MW+x]===GRASS&&Math.hypot(x-cx,y-cy)<R(4,6.5))tile[y*MW+x]=MOSS;}
+  for(let i=0;i<135;i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(tile[y*MW+x]!==WATER&&!solid[y*MW+x]&&Math.hypot(x-MW/2,y-MH/2)>6){trees.push([x,y,Math.random()<.5]);solid[y*MW+x]=1;}}
   // 岩石
-  for(let i=0;i<45;i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(!solid[y*MW+x]&&tile[y*MW+x]!==WATER&&Math.hypot(x-MW/2,y-MH/2)>5){rocks.push([x,y,R(.5,1.1)]);solid[y*MW+x]=1;}}
+  for(let i=0;i<100;i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(!solid[y*MW+x]&&tile[y*MW+x]!==WATER&&Math.hypot(x-MW/2,y-MH/2)>5){rocks.push([x,y,R(.5,1.1)]);solid[y*MW+x]=1;}}
   // 精灵遗迹：一圈断石柱 + 残墙
-  for(let r=0;r<3;r++){const cx=RI(14,MW-14),cy=RI(14,MH-14);if(Math.hypot(cx-MW/2,cy-MH/2)<14)continue;ruins.push([cx,cy]);for(let k=0;k<8;k++){if(Math.random()<.25)continue;const a=k/8*6.283,x=Math.round(cx+Math.cos(a)*5),y=Math.round(cy+Math.sin(a)*5);if(!solid[y*MW+x]){pillars.push([x,y,R(1.2,3.2)]);solid[y*MW+x]=1;}}
+  const POI=[],farOK=(x,y,d)=>POI.every(([a,b])=>Math.hypot(a-x,b-y)>=d);for(let r=0,tr=0;r<7&&tr<300;tr++){const cx=RI(14,MW-14),cy=RI(14,MH-14);if(Math.hypot(cx-MW/2,cy-MH/2)<16||!farOK(cx,cy,20))continue;r++;POI.push([cx,cy]);ruins.push([cx,cy]);for(let k=0;k<8;k++){if(Math.random()<.25)continue;const a=k/8*6.283,x=Math.round(cx+Math.cos(a)*5),y=Math.round(cy+Math.sin(a)*5);if(!solid[y*MW+x]){pillars.push([x,y,R(1.2,3.2)]);solid[y*MW+x]=1;}}
     for(let k=-3;k<=3;k++){const x=cx+k,y=cy+7;if(Math.abs(k)>1&&!solid[y*MW+x]){walls.push([x,y,R(.6,1.4)]);solid[y*MW+x]=1;}}arches.push([cx,cy+7]);solid[(cy+7)*MW+cx-1]=solid[(cy+7)*MW+cx+1]=1;for(let y=cy-2;y<=cy+2;y++)for(let x=cx-2;x<=cx+2;x++)if(!solid[y*MW+x])set(x,y,ROCKY);}
   // 哥布林营地：兽皮帐篷 + 瞭望塔 + 篝火
-  for(let c=0;c<4;c++){const cx=RI(12,MW-12),cy=RI(12,MH-12);if(Math.hypot(cx-MW/2,cy-MH/2)<18){c--;continue;}camps.push([cx,cy]);for(let y=cy-4;y<=cy+4;y++)for(let x=cx-4;x<=cx+4;x++)if(!solid[y*MW+x]&&tile[y*MW+x]!==WATER)set(x,y,DIRT);fires.push([cx+.5,cy+.5]);}
-  // 地面贴图：一格 8 像素
+  for(let c=0,tr=0;c<9&&tr<400;tr++){const cx=RI(12,MW-12),cy=RI(12,MH-12);if(Math.hypot(cx-MW/2,cy-MH/2)<20||!farOK(cx,cy,18))continue;c++;POI.push([cx,cy]);camps.push([cx,cy]);for(let y=cy-4;y<=cy+4;y++)for(let x=cx-4;x<=cx+4;x++)if(!solid[y*MW+x]&&tile[y*MW+x]!==WATER)set(x,y,DIRT);fires.push([cx+.5,cy+.5]);}
+  }
+  // 地面贴图
   const TN=['grass','dirt',null,'gravel','moss'];WMASK=new Uint8Array(MW*GT*MH*GT);
   groundTex=tex(MW*GT,MH*GT,(g,W,H)=>{
     if(!TXD.grass){for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)fr(g,x*GT,y*GT,GT,GT,['#4a6234','#6a5440','#2e5a7a','#7a766a','#2e4a2a'][tile[y*MW+x]]);return;}
@@ -194,7 +197,7 @@ function buildWorld(){
     if(pine){const t=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,.8,5),trunkM);t.position.set(X,.4,Z);t.castShadow=true;world.add(t);const hh=R(2.4,3.6);for(let k=0;k<3;k++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.15-k*.3,hh*.45,7),shM);c.position.set(X,.8+k*hh*.24+hh*.2,Z);c.castShadow=true;world.add(c);}leafSpr('leaf_pine',X,.5,Z,hh*.95,tn);continue;}
     const t=new THREE.Mesh(new THREE.CylinderGeometry(.15,.2,1.3,5),trunkM);t.position.set(X,.65,Z);t.castShadow=true;world.add(t);const rr=R(1,1.35),l=new THREE.Mesh(new THREE.IcosahedronGeometry(rr,0),shM);l.position.set(X,1.95,Z);l.castShadow=true;world.add(l);leafSpr('leaf_round',X,1.0,Z,rr*2.4,tn);}
   // 灌木、树桩、倒木（装饰，不挡路）；遗迹旁的枯树
-  for(let i=0;i<90;i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(solid[y*MW+x]||!(tile[y*MW+x]===GRASS||tile[y*MW+x]===MOSS))continue;const X=x+R(.2,.8),Z=y+R(.2,.8);
+  for(let i=0;i<(MODE==='camp'?14:200);i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(solid[y*MW+x]||!(tile[y*MW+x]===GRASS||tile[y*MW+x]===MOSS))continue;const X=x+R(.2,.8),Z=y+R(.2,.8);
     if(!PROP){leafSpr('leaf_bush',X,0,Z,R(.9,1.3),'#b0bccc');continue;}const r=Math.random(),n=r<.7?'bush':r<.85?'stump':'log';treeSpr(n,X,Z,{bush:R(.8,1.1),stump:.7,log:.75}[n],'#b0bccc');}
   if(PROP)for(const [cx,cy] of ruins)for(let k=0;k<2;k++){const x=cx+RI(-7,7),y=cy+RI(-7,7);if(x>1&&y>1&&x<MW-2&&y<MH-2&&!solid[y*MW+x]&&tile[y*MW+x]!==WATER){solid[y*MW+x]=1;treeSpr('tree_dead',x+.5,y+.5,R(3.6,4.4),'#b8c0cc');caster(new THREE.CylinderGeometry(.2,.3,3,5),x+.5,1.5,y+.5);}}
   // 岩石、石柱、残墙、营地：有像素素材就用贴片，原几何体只投影子
@@ -241,13 +244,32 @@ function buildWorld(){
   const addChest=(x,y,big)=>{if(solid[y*MW+x]||tile[y*MW+x]===WATER)return;if(PROP){const k=big?1.25:.9,fr=PROP.chest[0];const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fr.t,alphaTest:.1,color:big?'#ffe8a8':'#d0d4dc'}));sp.center.set(.5,0);sp.scale.set(k*fr.w/fr.h,k,1);sp.position.set(x+.5,0,y+.5);world.add(sp);const cs=new THREE.Mesh(new THREE.BoxGeometry(.8*k,.6*k,.5*k),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));cs.position.set(x+.5,.3*k,y+.5);cs.castShadow=true;world.add(cs);CH.push({x:x+.5,z:y+.5,big,spr:sp,k,p:0,open:false});return;}const g=new THREE.Group(),k=big?1.3:1;const b=new THREE.Mesh(new THREE.BoxGeometry(.8*k,.5*k,.55*k),chM);b.position.y=.25*k;const lid=new THREE.Mesh(new THREE.BoxGeometry(.84*k,.18*k,.6*k),big?goldM:chM);lid.position.y=.56*k;const band=new THREE.Mesh(new THREE.BoxGeometry(.12*k,.52*k,.58*k),goldM);band.position.y=.26*k;for(const m of [b,lid,band]){m.castShadow=true;g.add(m);}g.position.set(x+.5,0,y+.5);world.add(g);CH.push({x:x+.5,z:y+.5,big,g,lid,p:0,open:false});};
   for(const [cx,cy] of camps)for(let i=0;i<RI(2,3);i++){const a=R(0,6.28);addChest(Math.round(cx+Math.cos(a)*1.8),Math.round(cy+Math.sin(a)*1.8),false);}
   for(const [cx,cy] of ruins)addChest(cx,cy,true);
-  for(let i=0;i<6;i++){const x=RI(6,MW-7),y=RI(6,MH-7);if(Math.hypot(x-MW/2,y-MH/2)>12)addChest(x,y,false);}
+  if(MODE==='wild')for(let i=0;i<13;i++){const x=RI(6,MW-7),y=RI(6,MH-7);if(Math.hypot(x-MW/2,y-MH/2)>12)addChest(x,y,false);}
   // 撤离点：离出生点较远的一处空地，蓝色光柱
-  for(let t=0;t<200;t++){const x=RI(8,MW-9),y=RI(8,MH-9);if(Math.hypot(x-MW/2,y-MH/2)<30)continue;let ok=true;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(solid[(y+dy)*MW+x+dx]||tile[(y+dy)*MW+x+dx]===WATER)ok=false;if(!ok)continue;EX.x=x+.5;EX.z=y+.5;break;}
+  for(let t=0;t<200;t++){const x=RI(8,MW-9),y=RI(8,MH-9);if(Math.hypot(x-MW/2,y-MH/2)<45)continue;let ok=true;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(solid[(y+dy)*MW+x+dx]||tile[(y+dy)*MW+x+dx]===WATER)ok=false;if(!ok)continue;EX.x=x+.5;EX.z=y+.5;break;}
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,14,16,1,true),new THREE.MeshBasicMaterial({color:'#50c0ff',transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));beam.position.set(EX.x,7,EX.z);world.add(beam);
   const ringM=new THREE.Mesh(new THREE.RingGeometry(1.5,1.8,24),new THREE.MeshBasicMaterial({color:'#80d8ff',transparent:true,opacity:.8,side:THREE.DoubleSide}));ringM.rotation.x=-Math.PI/2;ringM.position.set(EX.x,.04,EX.z);EX.beam=beam;PORTAL=null;if(PROP){PORTAL=new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({map:PROP.portal[0].t,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));PORTAL.rotation.x=-Math.PI/2;PORTAL.position.set(EX.x,.05,EX.z);world.add(PORTAL);}else world.add(ringM);
+  if(MODE==='camp'){beam.visible=false;EX.x=EX.z=-99;if(PORTAL)PORTAL.position.set(CAMP_PORTAL[0],.05,CAMP_PORTAL[1]);buildStations(SP2);}
   for(let i=0;i<MW;i++){solid[i]=solid[(MH-1)*MW+i]=solid[i*MW]=solid[i*MW+MW-1]=1;}
 }
+/* ============ 营地：精灵法师塔下的营地（36×36，安全区） ============ */
+const STN=[],CAMP_PORTAL=[18.5,26.5];
+function campLayout(set,trees,rocks){const C=18;
+  for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const d=Math.hypot(x-C,y-C+1);if(d<8.5)set(x,y,DIRT);else if(d<9.5&&Math.random()<.5)set(x,y,DIRT);}
+  for(let y=C+6;y<MH-3;y++)for(let x=C-1;x<=C+1;x++)set(x,y,DIRT);
+  for(let y=4;y<9;y++)for(let x=C-3;x<=C+3;x++)set(x,y,ROCKY);
+  for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++){const e=Math.min(x,y,MW-1-x,MH-1-y);if(e<4&&Math.random()<(e<2?.75:.35)&&!(Math.abs(x-C)<2&&y>MH-6)){trees.push([x,y,Math.random()<.5]);solid[y*MW+x]=1;}}
+  for(let i=0;i<10;i++){const x=RI(5,MW-6),y=RI(5,MH-6);if(Math.hypot(x-C,y-C)>11&&!solid[y*MW+x]){rocks.push([x,y,R(.5,1)]);solid[y*MW+x]=1;}}
+  fires.push([C+.5,C+.5]);solid[C*MW+C]=1;}
+function buildStations(SP2){const st=(id,n,x,y,spr,h,txt)=>{if(SP2&&spr){const xs=Array.isArray(spr)?spr:[[spr,0,0,h]];for(const [sn,dx,dz,hh] of xs)SP2(sn,x+.5+dx,y+.5+dz,hh);}solid[y*MW+x]=1;STN.push({id,n,x:x+.5,z:y+.5,txt});};
+  st('tower','精灵法师塔',18,7,[['pillar',-2,0,4.4],['pillar',2,0,4.4],['pillar_broken',-1.2,-1.2,3],['pillar_broken',1.2,-1.2,3],['statue',0,0,3.4]],0,'学习新法术（法师塔修复后开放）');
+  solid[7*MW+16]=solid[7*MW+20]=1;
+  st('staff','法杖工坊',11,15,'rack',1.9,'');
+  st('charm','精灵祭坛',25,15,'stele',2.4,'');
+  st('alch','炼金台',11,22,'well',3,'');
+  st('store','仓库',25,22,'crates',1.7,'');
+  if(SP2){FIREA.push(SP2('fire',18.5,18.5,1.3,{noOcc:1,tint:'#ffffff'}));SP2('tent_big',14,12,3.4);solid[11*MW+13]=1;SP2('tent',23,11,2.8);solid[10*MW+22]=1;SP2('fence',8,19,1.5);SP2('fence',29,19,1.5);}
+  STN.push({id:'portal',n:'传送法阵',x:CAMP_PORTAL[0],z:CAMP_PORTAL[1],txt:''});}
 const solidAt=(x,z)=>{const i=x|0,j=z|0;return i<0||j<0||i>=MW||j>=MH||solid[j*MW+i]===1;};
 const hitWall=(x,z,r)=>solidAt(x-r,z-r)||solidAt(x+r,z-r)||solidAt(x-r,z+r)||solidAt(x+r,z+r);
 function moveBody(o,dx,dz){if(!hitWall(o.x+dx,o.z,o.r))o.x+=dx;if(!hitWall(o.x,o.z+dz,o.r))o.z+=dz;}
@@ -815,10 +837,19 @@ const AUDIO=(()=>{
 const UPS=[{id:'dmg',n:'法杖淬炼',d:'法球伤害 +15%',c:l=>20+l*20,max:5},{id:'hp',n:'精灵护符',d:'生命上限 +20',c:l=>15+l*15,max:5},{id:'pot',n:'炼金台',d:'出发多带 1 瓶药水',c:l=>25+l*25,max:3}];
 let META={gem:0,lv:{dmg:0,hp:0,pot:0}};try{const m=JSON.parse(localStorage.getItem('wildmage')||'null');if(m&&m.lv)META=m;}catch(e){}
 function saveMeta(){try{localStorage.setItem('wildmage',JSON.stringify(META));}catch(e){}}
-function showCamp(){running=false;AUDIO.stopLoops();AUDIO.playBgm('camp');$('ov').classList.add('hide');$('camp').classList.remove('hide');$('gem').textContent=`仓库魔晶：${META.gem}`;
-  $('ups').innerHTML=UPS.map(u=>{const l=META.lv[u.id]||0,c=u.c(l),mx=l>=u.max;return `<div class="up"><b>${u.n} Lv${l}</b>${u.d}<br><button data-u="${u.id}" ${mx||META.gem<c?'disabled':''}>${mx?'已满级':'升级 · '+c+' 魔晶'}</button></div>`;}).join('');
-  for(const b of $('ups').querySelectorAll('button'))b.onclick=()=>{const u=UPS.find(x=>x.id===b.dataset.u),l=META.lv[u.id]||0,c=u.c(l);if(META.gem<c||l>=u.max)return;META.gem-=c;META.lv[u.id]=l+1;AUDIO.sfx('upgrade');saveMeta();showCamp();};}
-$('depart').onclick=()=>{if(!HERO)return;reset();drawSpl();$('camp').classList.add('hide');running=true;AUDIO.playBgm('wild');say('搜宝箱，找蓝色光柱撤离！');};
+let STNOPEN=null;
+function openStation(st){STNOPEN=st;running=false;AUDIO.stopLoops();keys={};mouse.down=false;if(P)P.ch=-1;$('camp').classList.remove('hide');$('stnT').textContent=st.n;$('gem').textContent=`仓库魔晶：${META.gem}`;
+  const ids={staff:['dmg'],charm:['hp'],alch:['pot']}[st.id]||[];
+  $('stnD').textContent=st.id==='portal'?`带上 ${1+META.lv.pot} 瓶药水、5 系法术，传送进荒野。搜宝箱，站进蓝色光柱撤离；倒下会丢掉背包。`:st.id==='store'?'带回来的魔晶都存在这里。以后可以存放战利品。':st.txt;
+  $('ups').innerHTML=UPS.filter(u=>ids.includes(u.id)).map(u=>{const l=META.lv[u.id]||0,c=u.c(l),mx=l>=u.max;return `<div class="up"><b>${u.n} Lv${l}</b>${u.d}<br><button data-u="${u.id}" ${mx||META.gem<c?'disabled':''}>${mx?'已满级':'升级 · '+c+' 魔晶'}</button></div>`;}).join('');
+  for(const b of $('ups').querySelectorAll('button'))b.onclick=()=>{const u=UPS.find(x=>x.id===b.dataset.u),l=META.lv[u.id]||0,c=u.c(l);if(META.gem<c||l>=u.max)return;META.gem-=c;META.lv[u.id]=l+1;AUDIO.sfx('upgrade');saveMeta();openStation(st);};
+  $('depart').style.display=st.id==='portal'?'':'none';}
+function closeStation(){STNOPEN=null;$('camp').classList.add('hide');running=true;}
+$('stnX').onclick=closeStation;
+function nearStation(){if(MODE!=='camp'||!P)return null;let b=null,bd=2.3;for(const st of STN){const d=Math.hypot(st.x-P.x,st.z-P.z);if(d<bd){bd=d;b=st;}}return b;}
+$('hint').onclick=()=>{const st=nearStation();if(st&&running)openStation(st);};
+function enterCamp(){MODE='camp';MW=MH=CAMP_N;AUDIO.stopLoops();AUDIO.playBgm('camp');$('ov').classList.add('hide');$('camp').classList.add('hide');STNOPEN=null;reset();P.x=18.5;P.z=21;drawSpl();running=true;say('回到营地。走到建筑前按 E');}
+$('depart').onclick=()=>{if(!HERO)return;MODE='wild';MW=MH=WILD_N;$('camp').classList.add('hide');STNOPEN=null;reset();drawSpl();running=true;AUDIO.playBgm('wild');say('搜宝箱，找蓝色光柱撤离！');};
 function reset(){
   AUDIO.stopLoops();
   for(const z of Z)dropActor(z.a);for(const b of B)scene.remove(b.s,...b.tr);for(const f of FX)scene.remove(f.s);for(const d of DROPS)scene.remove(d.s);
@@ -834,7 +865,7 @@ function spawn(){for(let tries=0;tries<20;tries++){const a=R(0,6.283),d=R(24,32)
   Z.push({k,x,z,r:t.r,hp:t.hp*hm,mhp:t.hp*hm,sp:t.sp*R(.85,1.15),ph:R(0,7),hit:0,kb:[0,0],atk:0,atkT:0,a:actor(t.k)});return;}}
 
 /* ============ 输入 ============ */
-addEventListener('keydown',e=>{keys[e.code]=1;if(e.code==='KeyN'&&!e.repeat)AUDIO.toggleMute();if(running&&e.code==='Space'){e.preventDefault();dash();}if(running&&e.code==='KeyQ')drink();const n=+e.code.replace('Digit','');if(running&&n>=1&&n<=5)pickSp(n-1);});
+addEventListener('keydown',e=>{if(e.code==='KeyN'&&!e.repeat){AUDIO.toggleMute();return;}if(e.code==='Escape'&&STNOPEN){closeStation();return;}if(e.code==='KeyE'&&running){const st=nearStation();if(st){openStation(st);return;}}keys[e.code]=1;if(running&&e.code==='Space'){e.preventDefault();dash();}if(running&&e.code==='KeyQ')drink();const n=+e.code.replace('Digit','');if(running&&n>=1&&n<=5)pickSp(n-1);});
 addEventListener('keyup',e=>keys[e.code]=0);
 cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
 cv.addEventListener('mousedown',e=>{if(e.button===0&&running){mouse.down=true;P.ch=0;}});addEventListener('mouseup',()=>{if(mouse.down&&running)release();mouse.down=false;});
@@ -906,8 +937,9 @@ function update(dt){
   P.cd-=dt;P.mp=Math.min(P.mmp,P.mp+14*dt);if(P.ch>=0)P.ch+=dt;AUDIO.updateCharge(P.ch,CHG,P.sp,P.hp>0);
   for(const e of EV)e.t-=dt;for(const e of EV.filter(e=>e.t<=0))e.fn();for(let i=EV.length-1;i>=0;i--)if(EV[i].t<=0)EV.splice(i,1);
   if(P.inv>0)P.inv-=dt;
+  if(MODE==='camp'){S.t=0;}else{
   const m=S.t/60,cap=Math.min(110,25+m*20);S.spawnT+=dt*(1.1+m*1.4);while(S.spawnT>1&&Z.length<cap){S.spawnT-=1;spawn();}
-  if(S.t>=S.wave*60){S.wave++;AUDIO.sfx('wave_horn');say(`第 ${S.wave} 波哥布林来袭`);for(let i=0;i<14+S.wave*4;i++)spawn();}
+  if(S.t>=S.wave*60){S.wave++;AUDIO.sfx('wave_horn');say(`第 ${S.wave} 波哥布林来袭`);for(let i=0;i<14+S.wave*4;i++)spawn();}}
   for(const z of Z){if(z.hp<=0){z.dieT+=dt;continue;}z.ph+=dt*(z.k==='gob_kid'?10:6);if(z.hit>0)z.hit-=dt;if(z.atk>0)z.atk-=dt;if(z.atkT>0)z.atkT-=dt;
     if(z.slowT>0)z.slowT-=dt;if(z.frzT>0){z.frzT-=dt;z.kb[0]*=.85;z.kb[1]*=.85;continue;}const spd=z.sp*(z.slowT>0?.5:1);const dx=P.x-z.x,dz=P.z-z.z,d=Math.hypot(dx,dz)||1;let vx=dx/d*spd,vz=dz/d*spd;
     if(hitWall(z.x+vx*.3,z.z+vz*.3,z.r)){if(Math.abs(dx)>Math.abs(dz)){vx*=.3;vz=(Math.sign(vz)||1)*z.sp;}else{vz*=.3;vx=(Math.sign(vx)||1)*z.sp;}}
@@ -922,9 +954,9 @@ function update(dt){
   B=B.filter(b=>b.life>0);
   for(const z of Z)if(z.hp<=0&&z.dieT>1.2)dropActor(z.a);Z=Z.filter(z=>z.hp>0||z.dieT<=1.2);
   for(const c of CH){if(c.open)continue;if(Math.hypot(c.x-P.x,c.z-P.z)<1.3){c.p+=dt;if(c.p>=.8){c.open=true;AUDIO.sfx(c.big?'chest_big':'chest_open');if(c.spr){const fr=PROP.chest_open[0],h=c.k*fr.h/PROP.chest[0].h;c.spr.material.map=fr.t;c.spr.scale.set(h*fr.w/fr.h,h,1);}else{c.lid.rotation.x=-1.1;c.lid.position.z=-.2;}const g=c.big?RI(30,50):RI(8,16);P.bag+=g;say(`+${g} 魔晶`);if(Math.random()<(c.big?.8:.25)){P.pot++;say(`+${g} 魔晶　+1 药水`);}for(let i=0;i<(c.big?8:3);i++)spawn();}}else c.p=Math.max(0,c.p-dt);}
-  if(Math.hypot(EX.x-P.x,EX.z-P.z)<1.6&&P.hp>0){P.ex+=dt;AUDIO.updateExtract(P.ex/6,true);if(P.ex>=6)return extract();}else{P.ex=0;AUDIO.updateExtract(0,false);}
+  if(MODE==='wild'&&Math.hypot(EX.x-P.x,EX.z-P.z)<1.6&&P.hp>0){P.ex+=dt;AUDIO.updateExtract(P.ex/6,true);if(P.ex>=6)return extract();}else{P.ex=0;AUDIO.updateExtract(0,false);}
   EX.beam.material.opacity=.22+Math.sin(S.t*4)*.08;
-  if(S.t>=S.T&&!S.rage){S.rage=1;AUDIO.sfx('rage_alarm');AUDIO.playBgm('rage');say('天黑了，哥布林狂暴！快撤离！');}if(S.rage){S.spawnT+=dt*4;}
+  if(MODE==='wild'&&S.t>=S.T&&!S.rage){S.rage=1;AUDIO.sfx('rage_alarm');AUDIO.playBgm('rage');say('天黑了，哥布林狂暴！快撤离！');}if(S.rage){S.spawnT+=dt*4;}
   for(const d of DROPS){d.t-=dt;d.s.position.y=Math.abs(Math.sin(S.t*3))*.12;if(Math.hypot(d.x-P.x,d.z-P.z)<.8){d.t=0;P.hp=Math.min(P.mhp,P.hp+30);AUDIO.sfx('drink');say('+30 生命');}if(d.t<=0)scene.remove(d.s);}DROPS=DROPS.filter(d=>d.t>0);
   for(const f of FX){f.t+=dt;f.s.material.map=FXA[f.anim][Math.min(3,f.t/f.T*4|0)];f.s.material.opacity=Math.min(1,(f.T-f.t)/f.T*3);if(f.t>=f.T)scene.remove(f.s);}FX=FX.filter(f=>f.t<f.T);
 }
@@ -962,14 +994,14 @@ function draw(dt){
   fireSprites.forEach(s=>{if(s.userData.fs)s.material.map=s.userData.fs[(S.t*10|0)%3];});
   if(PROP){const fi=(S.t*8|0)%4;for(const f of FIREA)f.material.map=PROP.fire[fi].t;if(WATERM){const wi=(S.t*3|0)%4;WATERM.map=PROP.water[wi].t;}if(PORTAL)PORTAL.material.map=PROP.portal[(S.t*6|0)%4].t;}
   occlude(dt);castL.intensity*=.8;if(P.ch>.2&&running){light(P.x+Math.cos(P.aim)*.6,P.z+Math.sin(P.aim)*.6,SP[P.sp].c,P.ch>=CHG?18+Math.sin(S.t*30)*6:P.ch/CHG*14);}
-  $('hp').firstChild.style.width=Math.max(0,P.hp)/P.mhp*100+'%';$('hp').lastChild.textContent=`${Math.max(0,P.hp|0)}/${P.mhp}`;$('mp').firstChild.style.width=P.mp/P.mmp*100+'%';$('mp').lastChild.textContent=`${P.mp|0}/${P.mmp}`;{const left=Math.max(0,S.T-S.t);$('time').textContent=S.rage?'狂暴！':`${left/60|0}:${(left%60|0).toString().padStart(2,'0')}`;}$('info').textContent=`击倒 ${P.kills}　第 ${S.wave} 波`;$('bag').innerHTML=`背包魔晶 ${P.bag}<br>药水 ${P.pot}（Q）`;$('bPt').textContent='药水'+P.pot;
-  {const dx=EX.x-P.x,dz=EX.z-P.z,d=Math.hypot(dx,dz),a=$('arw');if(d<6)a.style.display='none';else{a.style.display='block';const rr=Math.min(innerWidth,innerHeight)*.28;a.style.transform=`translate(${Math.cos(Math.atan2(dz,dx))*rr}px,${Math.sin(Math.atan2(dz,dx))*rr}px) rotate(${Math.atan2(dz,dx)}rad)`;}
+  $('hp').firstChild.style.width=Math.max(0,P.hp)/P.mhp*100+'%';$('hp').lastChild.textContent=`${Math.max(0,P.hp|0)}/${P.mhp}`;$('mp').firstChild.style.width=P.mp/P.mmp*100+'%';$('mp').lastChild.textContent=`${P.mp|0}/${P.mmp}`;{const left=Math.max(0,S.T-S.t);$('time').style.display=MODE==='camp'?'none':'';const ns=nearStation();$('hint').style.display=ns&&running?'block':'none';if(ns)$('hint').textContent=(TOUCH?'点这里：':'按 E：')+ns.n;$('time').textContent=S.rage?'狂暴！':`${left/60|0}:${(left%60|0).toString().padStart(2,'0')}`;}$('info').textContent=MODE==='camp'?'营地':`击倒 ${P.kills}　第 ${S.wave} 波`;$('bag').innerHTML=MODE==='camp'?`仓库魔晶 ${META.gem}`:`背包魔晶 ${P.bag}<br>药水 ${P.pot}（Q）`;$('bPt').textContent='药水'+P.pot;
+  {const dx=EX.x-P.x,dz=EX.z-P.z,d=Math.hypot(dx,dz),a=$('arw');if(d<6||MODE==='camp')a.style.display='none';else{a.style.display='block';const rr=Math.min(innerWidth,innerHeight)*.28;a.style.transform=`translate(${Math.cos(Math.atan2(dz,dx))*rr}px,${Math.sin(Math.atan2(dz,dx))*rr}px) rotate(${Math.atan2(dz,dx)}rad)`;}
    const bar=$('bar');let pr=P.ex/6;for(const c of CH)if(!c.open&&c.p>0)pr=Math.max(pr,c.p/.8);const sp=SP[P.sp];$('chg').textContent=P.ch>.2?(P.ch>=CHG?`${sp.n}·${sp.d2}　松开施放！`:`吟唱中… ${sp.n}·${sp.d2}`):'';if(P.ch>.2&&P.ch<CHG)pr=Math.max(pr,P.ch/CHG);bar.style.display=pr>0?'block':'none';bar.firstChild.style.width=pr*100+'%';}
   for(const [k,s] of [['L',stickL],['R',stickR]]){const el=stkEl[k];if(!s){el.style.display='none';continue;}el.style.display='block';el.style.left=s.ox+'px';el.style.top=s.oy+'px';const dx=s.x-s.ox,dy=s.y-s.oy,d=Math.hypot(dx,dy),q=Math.min(1,28/(d||1));el.firstChild.style.transform=`translate(${dx*q}px,${dy*q}px)`;}
   renderFrame();
 }
 function loop(t){const dt=Math.min(.05,(t-last)/1000||0);last=t;if(running)update(dt);if(P)draw(dt);requestAnimationFrame(loop);}
-$('go').onclick=()=>{if(!HERO)return;AUDIO.init();showCamp();};
+$('go').onclick=()=>{if(!HERO)return;AUDIO.init();enterCamp();};
 $('go').textContent='载入中…';
 loadArt().then(()=>{$('go').textContent='进入营地';reset();camera.position.set(P.x,30,P.z+15);});
 requestAnimationFrame(loop);
