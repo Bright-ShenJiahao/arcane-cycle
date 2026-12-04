@@ -20,7 +20,7 @@ canvas#c{position:absolute;inset:0;width:100vw;height:100vh;image-rendering:pixe
 #spl button small{display:block;font-size:10px;color:#807060}
 @media (max-width:600px){#spl button{width:min(54px,17vw);height:44px}#bot{bottom:14px}}
 #hp i{display:block;height:100%;background:#c83838;box-shadow:inset 0 3px 0 rgba(255,255,255,.25)}
-#info{position:absolute;left:52px;top:14px;font-size:15px;text-shadow:2px 2px 0 #000;color:#c8b898}
+#info{position:absolute;left:92px;top:14px;font-size:15px;text-shadow:2px 2px 0 #000;color:#c8b898}
 #muteBtn{position:fixed;left:10px;top:10px;z-index:20;width:32px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;background:rgba(20,16,14,.84);border:none;box-shadow:inset 0 0 0 2px #6a4a22,0 2px 0 #000;color:#ffe0a0;cursor:pointer}
 #muteBtn:hover{background:rgba(48,36,20,.92)}
 #muteBtn.muted{color:#807060;box-shadow:inset 0 0 0 2px #4a3a28,0 2px 0 #000}
@@ -73,7 +73,12 @@ body.touch .tb{display:flex}
 </style></head>
 <body>
 <canvas id="c"></canvas>
-<button id="muteBtn" aria-label="静音切换" title="静音 / 取消静音 (N)"></button>
+<button id="muteBtn" aria-label="静音切换" title="静音 / 取消静音 (N)"></button><button id="setBtn" aria-label="设置" title="设置">⚙</button>
+<div id="setPanel" class="hide"><div class="sp-t">设置</div><label>音乐<input type="range" id="volBgm" min="0" max="100"><span id="volBgmV"></span></label><label>音效<input type="range" id="volSfx" min="0" max="100"><span id="volSfxV"></span></label><div class="sp-h">按 N 可快速静音</div><button id="setClose">关闭</button></div>
+<style>#setBtn{position:fixed;left:48px;top:10px;z-index:20;width:32px;height:32px;padding:0;background:rgba(20,16,14,.84);border:none;box-shadow:inset 0 0 0 2px #6a4a22,0 2px 0 #000;color:#ffe0a0;cursor:pointer;font-size:18px;line-height:32px}
+#setPanel{position:fixed;left:10px;top:50px;z-index:30;width:240px;padding:12px 14px;background:rgba(20,16,14,.95);box-shadow:inset 0 0 0 2px #6a4a22,0 4px 0 #000;color:#ffe0a0;font-size:14px}
+#setPanel.hide{display:none}#setPanel .sp-t{color:#ffd27a;margin-bottom:8px}#setPanel label{display:flex;align-items:center;gap:8px;margin:8px 0}#setPanel input{flex:1;accent-color:#e0a040}#setPanel span{width:36px;text-align:right;color:#c0a880}
+#setPanel .sp-h{font-size:12px;color:#807060;margin:6px 0}#setPanel #setClose{font:inherit;background:#3a2a18;color:#ffe0a0;border:none;box-shadow:inset 0 0 0 2px #6a4a22;padding:4px 14px;cursor:pointer}</style>
 <canvas id="fx2d" style="position:absolute;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2"></canvas><div id="combo"></div><div id="hud"><div id="bot"><div id="spl"></div><div id="hp"><i></i><span></span></div><div id="mp"><i></i><span></span></div></div><div id="info"></div><div id="time">0:00</div><div id="msg"></div><div id="bag"></div><div id="timeweather" style="position:absolute;right:12px;top:66px;font-size:12px;color:#c8d4e0;text-shadow:2px 2px #000"></div><div id="hint"></div><div id="arw"><i></i></div><div id="bar"><i></i></div><div id="chg" style="position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:18px;color:#a8d8ff;text-shadow:2px 2px 0 #000"></div><div id="hurt"></div></div>
 <div class="stk" id="sL"><i></i></div><div class="stk" id="sR"><i></i></div>
 <button class="tb" id="bDs" style="right:14px;top:45%">翻滚</button><button class="tb" id="bR2" style="right:84px;bottom:150px">右键</button><button class="tb" id="bQ" style="display:none;right:150px;bottom:110px">Q</button><button class="tb" id="bE" style="display:none;right:84px;bottom:80px">E</button><button class="tb" id="bI0" hidden style="right:14px;bottom:220px">1</button><button class="tb" id="bI1" hidden style="right:82px;bottom:220px">2</button><button class="tb" id="bI2" hidden style="right:150px;bottom:220px">3</button><button class="tb" id="bPt" hidden style="right:14px;top:calc(45% - 76px)">药水</button>
@@ -371,8 +376,8 @@ function buildStations(SP2){for(const k in CAMPSPR)delete CAMPSPR[k];CAMPLANT.le
   st('fountain','精灵喷泉',11,15,PROP&&PROP.fountain?'fountain':'well',3.4,'每项最多 5 级，强化永久保留');
   st('store','仓库',25,22,PROP&&PROP.store?'store':'crates',2,'');
   if(SP2){if(PROP.fire_base&&PROP.flame){SP2('fire_base',18.5,18.5,1.25,{noOcc:1,tint:'#ffffff'});CAMPFL.push(SP2('flame',18.5,18.53,1.5,{noOcc:1,tint:'#ffffff',y:.42}));if(PROP.fire_front)SP2('fire_front',18.5,18.58,1.25*PROP.fire_front[0].h/PROP.fire_base[0].h,{noOcc:1,tint:'#ffffff'});}else FIREA.push(SP2('fire',18.5,18.5,1.3,{noOcc:1,tint:'#ffffff'}));if(PROP.lantern)for(const [lx,lz] of [[15.5,10.5],[21.5,10.5],[15.5,13],[21.5,13],[15.5,15.5],[21.5,15.5]]){const sp=SP2('lantern',lx,lz,.95,{noOcc:1,y:1.3,tint:'#ffffff'});sp.userData.y0=1.3;sp.userData.ph=Math.random()*6;CAMPLANT.push(sp);}
-   for(let x=-.6;x<MW+.8;x+=1.15){const pine=Math.random()<.5,n=pine?(Math.random()<.6?'pine_t':'pine_s'):(['tree_l','tree_m','tree_autumn'][Math.random()*3|0]);SP2(n,x+R(-.2,.2),MH-.12+R(0,.08),R(3.8,5),{noOcc:1});}
-   for(let x=-.6;x<MW+.8;x+=1.6){if(Math.abs(x-18.5)<2.5)continue;SP2(Math.random()<.5?'pine_t':'tree_l',x+R(-.3,.3),MH-1.05,R(4,5));}}
+   for(let x=.9;x<MW-.8;x+=1.15){const pine=Math.random()<.5,n=pine?(Math.random()<.6?'pine_t':'pine_s'):(['tree_l','tree_m','tree_autumn'][Math.random()*3|0]);SP2(n,x+R(-.15,.15),MH-.45,R(3.6,4.6),{noOcc:1});}
+   for(let x=1.2;x<MW-1;x+=1.6){if(Math.abs(x-18.5)<2.5)continue;SP2(Math.random()<.5?'pine_t':'tree_l',x+R(-.3,.3),MH-1.05,R(4,5));}}
 
   STN.push({id:'portal',n:'传送法阵',x:CAMP_PORTAL[0],z:CAMP_PORTAL[1],txt:''});syncTowerBounds();}
 const solidAt=(x,z)=>{const i=x|0,j=z|0;return i<0||j<0||i>=MW||j>=MH||cellBlocked(j*MW+i);};
@@ -774,6 +779,8 @@ const AUDIO=(()=>{
     if(master&&ctx)master.gain.setTargetAtTime(muted?0:1,ctx.currentTime,.02);
     renderMuteBtn();
   }
+  const VOL={sfx:1,bgm:1};try{const v=JSON.parse(localStorage.getItem('arcane_vol')||'null');if(v){VOL.sfx=+v.sfx;VOL.bgm=+v.bgm;}}catch(e){}
+  function setVol(k,v){VOL[k]=Math.max(0,Math.min(1,v));try{localStorage.setItem('arcane_vol',JSON.stringify(VOL));}catch(e){}if(ctx){sfxGain&&(sfxGain.gain.value=SFX.masterVol*VOL.sfx);bgmBus&&(bgmBus.gain.value=MUSIC.masterVol*VOL.bgm);}}
   function toggleMute(){
     muted=!muted;
     try{localStorage.setItem('arcane_mute',muted?'1':'0');}catch(e){}
@@ -797,8 +804,8 @@ const AUDIO=(()=>{
       comp=ctx.createDynamicsCompressor();
       comp.threshold.value=-10;comp.knee.value=12;comp.ratio.value=8;comp.attack.value=.003;comp.release.value=.12;
       master=ctx.createGain();master.gain.value=muted?0:1;
-      sfxGain=ctx.createGain();sfxGain.gain.value=SFX.masterVol;
-      bgmBus=ctx.createGain();bgmBus.gain.value=MUSIC.masterVol;
+      sfxGain=ctx.createGain();sfxGain.gain.value=SFX.masterVol*VOL.sfx;
+      bgmBus=ctx.createGain();bgmBus.gain.value=MUSIC.masterVol*VOL.bgm;
       // 16 位复古空间感：给 BGM 加一层柔和的低通回声发送
       const dly=ctx.createDelay(.6),dFb=ctx.createGain(),dFlt=ctx.createBiquadFilter(),dWet=ctx.createGain();
       dly.delayTime.value=.24;dFb.gain.value=.28;dFlt.type='lowpass';dFlt.frequency.value=1600;dWet.gain.value=.22;
@@ -999,7 +1006,11 @@ const AUDIO=(()=>{
 
   renderMuteBtn();
   $('muteBtn').onclick=e=>{e.stopPropagation();toggleMute();};
-  return {init,sfx,playBgm,updateCharge,updateExtract,stopLoops,toggleMute,get ctx(){return ctx;},get muted(){return muted;},get bgm(){return curBgm?.name||null;}};
+  {const pn=$('setPanel'),sync=()=>{for(const [k,id] of [['bgm','volBgm'],['sfx','volSfx']]){$(id).value=Math.round(VOL[k]*100);$(id+'V').textContent=Math.round(VOL[k]*100);}};
+   $('setBtn').onclick=e=>{e.stopPropagation();sync();pn.classList.toggle('hide');};$('setClose').onclick=e=>{e.stopPropagation();pn.classList.add('hide');};
+   for(const ev of ['pointerdown','mousedown','touchstart','click'])pn.addEventListener(ev,e=>e.stopPropagation());
+   for(const [k,id] of [['bgm','volBgm'],['sfx','volSfx']])$(id).addEventListener('input',e=>{setVol(k,e.target.value/100);sync();if(k==='sfx')sfx&&sfx('ui');});}
+  return {init,sfx,playBgm,updateCharge,updateExtract,stopLoops,toggleMute,setVol,get vol(){return VOL;},get ctx(){return ctx;},get muted(){return muted;},get bgm(){return curBgm?.name||null;}};
 })();
 
 /* ============ 局外：营地存档 ============ */
