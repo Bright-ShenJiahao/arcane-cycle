@@ -197,7 +197,7 @@ async function loadArt(){
   for(const n of ['arcane_orb','arcane_burst','ice_shard','frost_nova','ice_break','thunder_bolt','chain_lightning','electric_field','fireball','fire_impact','fire_ground']){const im=await loadImg(`art/fx/player/staff/${n}.png`);FXA[n]=[0,1,2,3].map(i=>crop(im,i*64,0,64,64));}
   TXI={};await Promise.all(['grass','dirt','gravel','moss','stone','wood','hide','bark','leaf_round','leaf_pine','leaf_bush'].map(async n=>{const im=await loadImg(`art/wild3d/tex/${n}.png`);if(im)TXI[n]=im;}));
   for(const n of ['grass','dirt','gravel','moss']){const im=TXI[n];if(!im)continue;const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d');g.drawImage(im,0,0);TXD[n]={w:im.width,h:im.height,d:g.getImageData(0,0,im.width,im.height).data};}
-  {const [pi,pj]=await Promise.all([loadImg('art/wild3d/props.png'),getJSON('art/wild3d/props.json')]);if(pi&&pj){PROP={};for(const k in pj)PROP[k]=pj[k].map(([x,y,w,h])=>({t:crop(pi,x,y,w,h),w,h}));for(const t of PROP.water){t.t.wrapS=t.t.wrapT=THREE.RepeatWrapping;t.t.needsUpdate=true;}}}
+  {const [pi,pj]=await Promise.all([loadImg('art/wild3d/props.png'),getJSON('art/wild3d/props.json')]);if(pi&&pj){PROP={};for(const k in pj)PROP[k]=pj[k].map(([x,y,w,h])=>({t:crop(pi,x,y,w,h),w,h}));if(PROP.scarecrow){const f=PROP.scarecrow[0],fr={t:f.t,w:f.w,h:f.h,ax:f.w/2,ay:f.h-3,u:2/f.h};GOB.dummy={idle0:fr,walk0:fr,hurt:fr,fall:fr,down:fr};}for(const t of PROP.water){t.t.wrapS=t.t.wrapT=THREE.RepeatWrapping;t.t.needsUpdate=true;}}}
   const hv=await loadImg('art/ui2/hp_vial.png');if(hv)FXA.vial=crop(hv,0,0,hv.width,hv.height);
 }
 // THREE.Sprite 的着色器取缩放长度，负缩放不会镜像，所以翻转改用镜像贴图
@@ -321,15 +321,14 @@ function campLayout(set,trees,rocks){const C=18;
   for(let y=C+6;y<MH-3;y++)for(let x=C-1;x<=C+1;x++)set(x,y,DIRT);
   for(let y=4;y<9;y++)for(let x=C-3;x<=C+3;x++)set(x,y,ROCKY);
   for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++){const e=Math.min(x,y,MW-1-x,MH-1-y);if(e<4&&Math.random()<(e<2?.75:.35)&&!(Math.abs(x-C)<2&&y>MH-6)){trees.push([x,y,Math.random()<.5]);solid[y*MW+x]=1;}}
-  for(let i=0;i<10;i++){const x=RI(5,MW-6),y=RI(5,MH-6);if(Math.hypot(x-C,y-C)>11&&!solid[y*MW+x]){rocks.push([x,y,R(.5,1)]);solid[y*MW+x]=1;}}
   fires.push([C+.5,C+.5]);solid[C*MW+C]=1;}
-const CAMPSPR={};
-function buildStations(SP2){for(const k in CAMPSPR)delete CAMPSPR[k];const st=(id,n,x,y,spr,h,txt)=>{if(SP2&&spr){const xs=Array.isArray(spr)?spr:[[spr,0,0,h]];for(const [sn,dx,dz,hh] of xs){const sp=SP2(sn,x+.5+dx,y+.5+dz,hh);if(sn==='fountain'||sn==='store')CAMPSPR[id]={sp,sn};}}solid[y*MW+x]=1;STN.push({id,n,x:x+.5,z:y+.5,txt});};
-  st('tower','法师塔',18,7,[['pillar',-2,0,4.4],['pillar',2,0,4.4],['pillar_broken',-1.2,-1.2,3],['pillar_broken',1.2,-1.2,3],['statue',0,0,3.4]],0,'学元素、学法术、升级法师塔');
+const CAMPSPR={},CAMPLANT=[],TWU=.025;
+function buildStations(SP2){for(const k in CAMPSPR)delete CAMPSPR[k];CAMPLANT.length=0;const st=(id,n,x,y,spr,h,txt)=>{if(SP2&&spr){const xs=Array.isArray(spr)?spr:[[spr,0,0,h]];for(const [sn,dx,dz,hh] of xs){const sp=SP2(sn,x+.5+dx,y+.5+dz,hh);if(sn==='fountain'||sn==='store'||/^tower\d$/.test(sn))CAMPSPR[id]={sp,sn};}}solid[y*MW+x]=1;STN.push({id,n,x:x+.5,z:y+.5,txt});};
+  st('tower','法师塔',18,7,PROP&&PROP.tower1?[['tower'+Math.max(1,Math.min(3,towerLevel()||1)),0,0,PROP['tower'+Math.max(1,Math.min(3,towerLevel()||1))][0].h*TWU]]:[['pillar',-2,0,4.4],['pillar',2,0,4.4],['pillar_broken',-1.2,-1.2,3],['pillar_broken',1.2,-1.2,3],['statue',0,0,3.4]],0,'学元素、学法术、升级法师塔');
   solid[7*MW+16]=solid[7*MW+20]=1;
   st('fountain','精灵喷泉',11,15,PROP&&PROP.fountain?'fountain':'well',3.4,'每项最多 5 级，强化永久保留');
   st('store','仓库',25,22,PROP&&PROP.store?'store':'crates',2,'');
-  if(SP2){FIREA.push(SP2('fire',18.5,18.5,1.3,{noOcc:1,tint:'#ffffff'}));SP2('tent_big',14,12,3.4);solid[11*MW+13]=1;SP2('tent',23,11,2.8);solid[10*MW+22]=1;SP2('fence',8,19,1.5);SP2('fence',29,19,1.5);
+  if(SP2){FIREA.push(SP2('fire',18.5,18.5,1.3,{noOcc:1,tint:'#ffffff'}));if(PROP.lantern)for(const [lx,lz] of [[14.5,13.5],[22.5,13.5],[13,21],[24,21],[16,26.5],[21,26.5],[18.5,11]]){const sp=SP2('lantern',lx,lz,.95,{noOcc:1,y:1.3,tint:'#ffffff'});sp.userData.y0=1.3;sp.userData.ph=Math.random()*6;CAMPLANT.push(sp);}
    for(let x=-.6;x<MW+.8;x+=1.15){const pine=Math.random()<.5,n=pine?(Math.random()<.6?'pine_t':'pine_s'):(['tree_l','tree_m','tree_autumn'][Math.random()*3|0]);SP2(n,x+R(-.2,.2),MH-.12+R(0,.08),R(3.8,5),{noOcc:1});}
    for(let x=-.6;x<MW+.8;x+=1.6){if(Math.abs(x-18.5)<2.5)continue;SP2(Math.random()<.5?'pine_t':'tree_l',x+R(-.3,.3),MH-1.05,R(4,5));}}
 
@@ -412,7 +411,7 @@ function makeFires(){for(const s of fireSprites)scene.remove(s);fireSprites=fire
 const HALO=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');const gr=g.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.35)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,32,32);const t=new THREE.CanvasTexture(c);return t;})();
 
 /* ============ 敌人：四种哥布林 ============ */
-const ZT={goblin:{hp:24,sp:1.9,r:.32,dmg:10,k:1},gob_kid:{hp:12,sp:3.6,r:.26,dmg:6,k:.9},gob_blade:{hp:55,sp:2.1,r:.34,dmg:14,k:1.05},gob_boar:{hp:180,sp:1.6,r:.6,dmg:24,k:1.15}};
+const ZT={goblin:{hp:24,sp:1.9,r:.32,dmg:10,k:1},gob_kid:{hp:12,sp:3.6,r:.26,dmg:6,k:.9},gob_blade:{hp:55,sp:2.1,r:.34,dmg:14,k:1.05},gob_boar:{hp:180,sp:1.6,r:.6,dmg:24,k:1.15}};ZT.dummy={hp:5000,sp:0,r:.4,dmg:0,k:1};
 
 /* ============ 状态 ============ */
 const CH=[],EX={x:0,z:0};let S,P,Z=[],B=[],FX=[],DROPS=[],running=false,keys={},mouse={x:0,y:0,down:false},stickL=null,stickR=null,mvx=0,mvz=0;
@@ -1069,7 +1068,7 @@ function hurt(z,dmg,fx,fz,kb,o={}){if(z.hp<=0)return;const frozen=z.frzT>0;if(o.
   dmgNum(z.x,z.z,dd,crit);if(!o.dot)for(let i=0;i<(crit?6:3);i++)spark(z.x,z.z,z.lastA,crit);if(!o.dot&&HSTOK!==CASTID){HSTOK=CASTID;S.hs=Math.max(S.hs||0,(BIGCAST?.08:.045)*(crit?1.5:1));}
   const d=Math.hypot(z.x-fx,z.z-fz)||1,k=(o.push??kb)*(o.el==='water'?1+.25*(o.runes?.waterPush||0):1)*(z.k==='gob_boar'?.3:1);z.kb[0]+=(z.x-fx)/d*k;z.kb[1]+=(z.z-fz)/d*k;if(o.slow)z.slowT=Math.max(z.slowT||0,o.slow);if(o.frz)z.frzT=Math.max(z.frzT||0,o.frz*(1+.2*(o.runes?.iceFreeze||0)));
   if(!o.dot&&!o.noStack&&P.g.bolt&&Math.random()<.1*P.g.bolt){const t=z;later(.05,()=>{fxSpr('thunder_bolt',t.x,0,t.z,3,.3,null,1);hurt(t,20,t.x,t.z,1,{el:'thunder',st:25,noStack:0,dot:0});});}
-  if(frozen&&!o.shard&&o.runes?.iceShard)for(let k=0;k<4;k++)shoot(k*Math.PI/2,{x:z.x,z:z.z,anim:'ice_shard',rot:1,sc:1,speed:16,life:.4,dmg:8*o.runes.iceShard,el:'ice',st:10,skip:z,shard:1});if(z.hp<=0){kill(z);if(P.g.kboom&&!o.kb2){fxSpr('arcane_burst',z.x,.8,z.z,3,.25,EL[o.el||'arcane']?.c);later(.01,()=>area(z.x,z.z,1.6,12*P.g.kboom,4,{el:o.el,st:10,kb2:1}));}}}
+  if(frozen&&!o.shard&&o.runes?.iceShard)for(let k=0;k<4;k++)shoot(k*Math.PI/2,{x:z.x,z:z.z,anim:'ice_shard',rot:1,sc:1,speed:16,life:.4,dmg:8*o.runes.iceShard,el:'ice',st:10,skip:z,shard:1});if(z.hp<=0&&z.dummy)z.hp=z.mhp;if(z.hp<=0){kill(z);if(P.g.kboom&&!o.kb2){fxSpr('arcane_burst',z.x,.8,z.z,3,.25,EL[o.el||'arcane']?.c);later(.01,()=>area(z.x,z.z,1.6,12*P.g.kboom,4,{el:o.el,st:10,kb2:1}));}}}
 function area(x,z,r,dmg,kb,o){for(const e of Z){if(e.hp<=0)continue;const d=Math.hypot(e.x-x,e.z-z);if(d<r+e.r)hurt(e,dmg*(d<e.r+.4?1:.65),x,z,kb,o);}}
 
 /* ---- 投射物 ---- */
@@ -1285,7 +1284,7 @@ function update(dt){
   if((S.extraT=(S.extraT||0)-dt)<=0&&P.ex>0){S.extraT=1.4;spawnPack();}
   if((flowT-=dt)<=0){flowT=.3;buildFlow();}
   if(S.t>=S.wave*60){S.wave++;AUDIO.sfx('wave_horn');say(`哥布林猎杀队来了！`);const n=6+S.wave*2,a=R(0,6.28);PACK={x:P.x+Math.cos(a)*26,z:P.z+Math.sin(a)*26};for(let i=0;i<n;i++)spawn();PACK=null;}}
-  for(const z of Z){if(z.hp<=0){z.dieT+=dt;continue;}tickStatus(z,dt);if(z.hp<=0)continue;z.ph+=dt*(z.k==='gob_kid'?10:6);if(z.hit>0)z.hit-=dt;if(z.atk>0)z.atk-=dt;if(z.atkT>0)z.atkT-=dt;
+  for(const z of Z){if(z.hp<=0){z.dieT+=dt;continue;}tickStatus(z,dt);if(z.hp<=0)continue;if(z.dummy){z.x=z.hx;z.z=z.hz;if(z.hit>0)z.hit-=dt;z.atkT=0;continue;}z.ph+=dt*(z.k==='gob_kid'?10:6);if(z.hit>0)z.hit-=dt;if(z.atk>0)z.atk-=dt;if(z.atkT>0)z.atkT-=dt;
     if(z.slowT>0)z.slowT-=dt;if(z.frzT>0){z.frzT-=dt;z.kb[0]*=.85;z.kb[1]*=.85;continue;}let spd=z.sp*(z.slowT>0?(z.slowMul||.5):1);const dx=P.x-z.x,dz=P.z-z.z,d=Math.hypot(dx,dz)||1;let vx=0,vz=0;if(z.alertT>0)z.alertT-=dt;
     if(S.rage||(P.ex>0&&d<25))alertZ(z);
     if(z.st!=='chase'&&d<(S.weather==='fog'?8:12))alertZ(z);
@@ -1358,7 +1357,7 @@ function draw(dt){
   const near=fires.map((p,i)=>[i,(p[0]-P.x)**2+(p[1]-P.z)**2]).sort((a,b)=>a[1]-b[1]);FIREL.forEach((l,k)=>{const n=near[k];if(n){l.position.set(fires[n[0]][0],1.2,fires[n[0]][1]);l.intensity=(STY?20:11)+Math.sin(S.t*17+k)*2+Math.sin(S.t*7.3)*2;}else l.intensity=0;});
   fireSprites.forEach(s=>{if(s.userData.fs)s.material.map=s.userData.fs[(S.t*10|0)%3];});
   if(PROP){const fi=(S.t*8|0)%4;for(const f of FIREA)f.material.map=PROP.fire[fi].t;if(WATERM){const wi=(S.t*(MODE==='wild'?(TIMEWEATHER.weather[S.weather]||TIMEWEATHER.weather.clear).waterSpeed:3)|0)%4;WATERM.map=PROP.water[wi].t;}if(PORTAL)PORTAL.material.map=PROP.portal[(S.t*6|0)%4].t;
-   if(MODE==='camp'){const ns=nearStation()?.id;const f=CAMPSPR.fountain;if(f&&PROP.fountain)f.sp.material.map=ns==='fountain'?PROP.fountain_hi[0].t:PROP.fountain[(S.t*6|0)%4].t;const c=CAMPSPR.store;if(c&&PROP.store_hi){const m=ns==='store'?PROP.store_hi[0]:PROP.store[0];if(c.sp.material.map!==m.t){c.k??=c.sp.scale.y/PROP.store[0].h;c.sp.material.map=m.t;c.sp.scale.set(m.w*c.k,m.h*c.k,1);}}}}
+   if(MODE==='camp'){if(GOB.dummy&&running&&!Z.some(z=>z.dummy)){const g=mkGob('dummy',23.5,12.5);g.dummy=1;solid[12*MW+23]=1;}{const tw=CAMPSPR.tower;if(tw){const lv=Math.max(1,Math.min(3,towerLevel()||1)),A=PROP['tower'+lv];if(A){const fr=A[(S.t*5|0)%4];tw.sp.material.map=fr.t;if(tw.lv!==lv){tw.lv=lv;tw.sp.scale.set(fr.w*TWU,fr.h*TWU,1);}}}for(const l of CAMPLANT){l.userData.ph+=1/60;l.position.y=l.userData.y0+Math.sin(l.userData.ph*1.6)*.12;l.material.map=PROP.lantern[((S.t*4+l.userData.ph)|0)%4].t;}}const ns=nearStation()?.id;const f=CAMPSPR.fountain;if(f&&PROP.fountain)f.sp.material.map=ns==='fountain'?PROP.fountain_hi[0].t:PROP.fountain[(S.t*6|0)%4].t;const c=CAMPSPR.store;if(c&&PROP.store_hi){const m=ns==='store'?PROP.store_hi[0]:PROP.store[0];if(c.sp.material.map!==m.t){c.k??=c.sp.scale.y/PROP.store[0].h;c.sp.material.map=m.t;c.sp.scale.set(m.w*c.k,m.h*c.k,1);}}}}
   occlude(dt);castL.intensity*=.8;if(P.ch>.2&&running){light(P.x+Math.cos(P.aim)*.6,P.z+Math.sin(P.aim)*.6,EL[P.slots[P.chSlot].el].c,P.ch>=CHG?18+Math.sin(S.t*30)*6:P.ch/CHG*14);}
   $('hp').firstChild.style.width=Math.max(0,P.hp)/P.mhp*100+'%';$('hp').lastChild.textContent=`${Math.max(0,P.hp|0)}/${P.mhp}`;$('mp').firstChild.style.width=P.mp/P.mmp*100+'%';$('mp').lastChild.textContent=`${P.mp|0}/${P.mmp}`;{const left=Math.max(0,S.T-S.t);$('time').style.display=MODE==='camp'?'none':'';const ns=nearStation()||(typeof nearAltarHint==='function'?nearAltarHint():null);$('hint').style.display=ns&&running?'block':'none';if(ns)$('hint').textContent=ns.raw?ns.n:(TOUCH?'点这里：':'按 F：')+ns.n;$('time').textContent=S.rage?'狂暴！':`${left/60|0}:${(left%60|0).toString().padStart(2,'0')}`;}$('info').textContent=MODE==='camp'?'营地':`击倒 ${P.kills}　第 ${S.wave} 波`;$('bag').innerHTML=BAG_SYS.hudHtml();$('bPt').textContent='药水'+P.pot;
   {const dx=EX.x-P.x,dz=EX.z-P.z,d=Math.hypot(dx,dz),a=$('arw');if(d<6||MODE==='camp')a.style.display='none';else{a.style.display='block';const rr=Math.min(innerWidth,innerHeight)*.28;a.style.transform=`translate(${Math.cos(Math.atan2(dz,dx))*rr}px,${Math.sin(Math.atan2(dz,dx))*rr}px) rotate(${Math.atan2(dz,dx)}rad)`;}
