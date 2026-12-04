@@ -287,11 +287,12 @@ function campLayout(set,trees,rocks){const C=18;
   for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++){const e=Math.min(x,y,MW-1-x,MH-1-y);if(e<4&&Math.random()<(e<2?.75:.35)&&!(Math.abs(x-C)<2&&y>MH-6)){trees.push([x,y,Math.random()<.5]);solid[y*MW+x]=1;}}
   for(let i=0;i<10;i++){const x=RI(5,MW-6),y=RI(5,MH-6);if(Math.hypot(x-C,y-C)>11&&!solid[y*MW+x]){rocks.push([x,y,R(.5,1)]);solid[y*MW+x]=1;}}
   fires.push([C+.5,C+.5]);solid[C*MW+C]=1;}
-function buildStations(SP2){const st=(id,n,x,y,spr,h,txt)=>{if(SP2&&spr){const xs=Array.isArray(spr)?spr:[[spr,0,0,h]];for(const [sn,dx,dz,hh] of xs)SP2(sn,x+.5+dx,y+.5+dz,hh);}solid[y*MW+x]=1;STN.push({id,n,x:x+.5,z:y+.5,txt});};
+const CAMPSPR={};
+function buildStations(SP2){for(const k in CAMPSPR)delete CAMPSPR[k];const st=(id,n,x,y,spr,h,txt)=>{if(SP2&&spr){const xs=Array.isArray(spr)?spr:[[spr,0,0,h]];for(const [sn,dx,dz,hh] of xs){const sp=SP2(sn,x+.5+dx,y+.5+dz,hh);if(sn==='fountain'||sn==='store')CAMPSPR[id]={sp,sn};}}solid[y*MW+x]=1;STN.push({id,n,x:x+.5,z:y+.5,txt});};
   st('tower','法师塔',18,7,[['pillar',-2,0,4.4],['pillar',2,0,4.4],['pillar_broken',-1.2,-1.2,3],['pillar_broken',1.2,-1.2,3],['statue',0,0,3.4]],0,'学元素、学法术、升级法师塔');
   solid[7*MW+16]=solid[7*MW+20]=1;
-  st('fountain','精灵喷泉',11,15,'well',3,'每项最多 5 级，强化永久保留');
-  st('store','仓库',25,22,'crates',1.7,'');
+  st('fountain','精灵喷泉',11,15,PROP&&PROP.fountain?'fountain':'well',3.4,'每项最多 5 级，强化永久保留');
+  st('store','仓库',25,22,PROP&&PROP.store?'store':'crates',2,'');
   if(SP2){FIREA.push(SP2('fire',18.5,18.5,1.3,{noOcc:1,tint:'#ffffff'}));SP2('tent_big',14,12,3.4);solid[11*MW+13]=1;SP2('tent',23,11,2.8);solid[10*MW+22]=1;SP2('fence',8,19,1.5);SP2('fence',29,19,1.5);}
 
   STN.push({id:'portal',n:'传送法阵',x:CAMP_PORTAL[0],z:CAMP_PORTAL[1],txt:''});}
@@ -1318,7 +1319,8 @@ function draw(dt){
   drawTimeWeather();
   const near=fires.map((p,i)=>[i,(p[0]-P.x)**2+(p[1]-P.z)**2]).sort((a,b)=>a[1]-b[1]);FIREL.forEach((l,k)=>{const n=near[k];if(n){l.position.set(fires[n[0]][0],1.2,fires[n[0]][1]);l.intensity=(STY?20:11)+Math.sin(S.t*17+k)*2+Math.sin(S.t*7.3)*2;}else l.intensity=0;});
   fireSprites.forEach(s=>{if(s.userData.fs)s.material.map=s.userData.fs[(S.t*10|0)%3];});
-  if(PROP){const fi=(S.t*8|0)%4;for(const f of FIREA)f.material.map=PROP.fire[fi].t;if(WATERM){const wi=(S.t*(MODE==='wild'?(TIMEWEATHER.weather[S.weather]||TIMEWEATHER.weather.clear).waterSpeed:3)|0)%4;WATERM.map=PROP.water[wi].t;}if(PORTAL)PORTAL.material.map=PROP.portal[(S.t*6|0)%4].t;}
+  if(PROP){const fi=(S.t*8|0)%4;for(const f of FIREA)f.material.map=PROP.fire[fi].t;if(WATERM){const wi=(S.t*(MODE==='wild'?(TIMEWEATHER.weather[S.weather]||TIMEWEATHER.weather.clear).waterSpeed:3)|0)%4;WATERM.map=PROP.water[wi].t;}if(PORTAL)PORTAL.material.map=PROP.portal[(S.t*6|0)%4].t;
+   if(MODE==='camp'){const ns=nearStation()?.id;const f=CAMPSPR.fountain;if(f&&PROP.fountain)f.sp.material.map=ns==='fountain'?PROP.fountain_hi[0].t:PROP.fountain[(S.t*6|0)%4].t;const c=CAMPSPR.store;if(c&&PROP.store_hi){const m=ns==='store'?PROP.store_hi[0]:PROP.store[0];if(c.sp.material.map!==m.t){c.k??=c.sp.scale.y/PROP.store[0].h;c.sp.material.map=m.t;c.sp.scale.set(m.w*c.k,m.h*c.k,1);}}}}
   occlude(dt);castL.intensity*=.8;if(P.ch>.2&&running){light(P.x+Math.cos(P.aim)*.6,P.z+Math.sin(P.aim)*.6,EL[P.slots[P.chSlot].el].c,P.ch>=CHG?18+Math.sin(S.t*30)*6:P.ch/CHG*14);}
   $('hp').firstChild.style.width=Math.max(0,P.hp)/P.mhp*100+'%';$('hp').lastChild.textContent=`${Math.max(0,P.hp|0)}/${P.mhp}`;$('mp').firstChild.style.width=P.mp/P.mmp*100+'%';$('mp').lastChild.textContent=`${P.mp|0}/${P.mmp}`;{const left=Math.max(0,S.T-S.t);$('time').style.display=MODE==='camp'?'none':'';const ns=nearStation()||(typeof nearAltarHint==='function'?nearAltarHint():null);$('hint').style.display=ns&&running?'block':'none';if(ns)$('hint').textContent=ns.raw?ns.n:(TOUCH?'点这里：':'按 F：')+ns.n;$('time').textContent=S.rage?'狂暴！':`${left/60|0}:${(left%60|0).toString().padStart(2,'0')}`;}$('info').textContent=MODE==='camp'?'营地':`击倒 ${P.kills}　第 ${S.wave} 波`;$('bag').innerHTML=BAG_SYS.hudHtml();$('bPt').textContent='药水'+P.pot;
   {const dx=EX.x-P.x,dz=EX.z-P.z,d=Math.hypot(dx,dz),a=$('arw');if(d<6||MODE==='camp')a.style.display='none';else{a.style.display='block';const rr=Math.min(innerWidth,innerHeight)*.28;a.style.transform=`translate(${Math.cos(Math.atan2(dz,dx))*rr}px,${Math.sin(Math.atan2(dz,dx))*rr}px) rotate(${Math.atan2(dz,dx)}rad)`;}
