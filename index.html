@@ -115,7 +115,7 @@ function edgeSize(w,h){if(rtB){rtB.dispose();rtN.dispose();}rtB=new THREE.WebGLR
 const hidden=[];
 function renderFrame(){if(!EDGE)return renderer.render(scene,camera);
   renderer.setRenderTarget(rtB);renderer.render(scene,camera);
-  scene.traverse(o=>{if(o.visible&&(o.isSprite||(o.material&&o.material.transparent))){o.visible=false;hidden.push(o);}});const bg=scene.background,fog=scene.fog;scene.background=null;scene.fog=null;scene.overrideMaterial=nrmMat;
+  scene.traverse(o=>{if(o.visible&&(o.isSprite||(o.material&&(o.material.transparent||o.material.colorWrite===false)))){o.visible=false;hidden.push(o);}});const bg=scene.background,fog=scene.fog;scene.background=null;scene.fog=null;scene.overrideMaterial=nrmMat;
   renderer.setClearColor(0,0);renderer.setRenderTarget(rtN);renderer.clear();renderer.render(scene,camera);
   scene.overrideMaterial=null;scene.background=bg;scene.fog=fog;for(const o of hidden)o.visible=true;hidden.length=0;
   edgeMat.uniforms.tD.value=rtB.texture;edgeMat.uniforms.tDep.value=rtB.depthTexture;edgeMat.uniforms.tN.value=rtN.texture;renderer.setRenderTarget(null);renderer.render(edgeScene,edgeCam);}
@@ -918,7 +918,7 @@ function saveMeta(){try{localStorage.setItem('wildmage',JSON.stringify(META));}c
 let STNOPEN=null;
 function openStation(st){if(st.id==='portal'&&!departure)planDeparture();STNOPEN=st;running=false;AUDIO.stopLoops();keys={};mouse.down=false;if(P)P.ch=-1;$('camp').classList.remove('hide');$('stnT').textContent=st.n;$('gem').textContent=`仓库水晶：${META.gem}`;
   const ids={staff:['dmg'],charm:['hp'],alch:['pot']}[st.id]||[];
-  $('stnD').textContent=st.id==='portal'?`这次：${TIMEWEATHER.weather[departure.weather].name} · ${TIMEWEATHER.periods[departure.tod0].name}出发。带上 ${1+META.lv.pot} 瓶药水、5 系法术，传送进荒野。搜宝箱，站进蓝色光柱撤离；倒下会丢掉背包。`:st.id==='store'?'带回来的水晶都存在这里。以后可以存放战利品。':st.txt;
+  $('stnD').textContent=st.id==='portal'?`这次：${TIMEWEATHER.weather[departure.weather].name} · ${TIMEWEATHER.periods[departure.tod0].name}出发。带上 ${1+META.lv.pot} 瓶药水和下面选好的法术、卷轴、道具，传送进荒野。搜宝箱，站进蓝色光柱撤离；倒下会丢掉背包。`:st.id==='store'?'带回来的水晶都存在这里。以后可以存放战利品。':st.txt;
   $('ups').innerHTML=UPS.filter(u=>ids.includes(u.id)).map(u=>{const l=META.lv[u.id]||0,c=u.c(l),mx=l>=u.max;return `<div class="up"><b>${u.n} Lv${l}</b>${u.d}<br><button data-u="${u.id}" ${mx||META.gem<c?'disabled':''}>${mx?'已满级':'升级 · '+c+' 水晶'}</button></div>`;}).join('');
   for(const b of $('ups').querySelectorAll('button'))b.onclick=()=>{const u=UPS.find(x=>x.id===b.dataset.u),l=META.lv[u.id]||0,c=u.c(l);if(META.gem<c||l>=u.max)return;META.gem-=c;META.lv[u.id]=l+1;AUDIO.sfx('upgrade');saveMeta();openStation(st);};
   $('depart').style.display=st.id==='portal'?'':'none';
