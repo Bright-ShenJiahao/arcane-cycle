@@ -68,7 +68,7 @@ body.touch .tb{display:flex}
 .stk{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:2px solid rgba(240,200,120,.55);z-index:3;pointer-events:none;display:none}
 .stk i{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:rgba(240,200,120,.55)}
 #ups{max-height:60dvh;overflow-y:auto;min-height:0;width:min(940px,95vw);padding:4px;box-sizing:border-box}
-#camp{gap:8px}#camp h1{font-size:25px}.magic-slot{display:flex;align-items:center;gap:12px;margin:10px 0;flex-wrap:wrap}.magic-slot select{font:inherit;color:#ffe8bb;background:#201b17;border:1px solid #987644;padding:9px;min-height:42px;min-width:160px;max-width:90%}.dp-row button{min-height:40px}#camp .go{flex-shrink:0;margin-top:2px;padding:8px 25px}
+#camp{gap:8px;max-height:100dvh;overflow-y:auto}#camp h1{font-size:25px}.magic-slot{display:flex;align-items:center;gap:12px;margin:10px 0;flex-wrap:wrap}.magic-slot select{font:inherit;color:#ffe8bb;background:#201b17;border:1px solid #987644;padding:9px;min-height:42px;min-width:160px;max-width:90%}.dp-row button{min-height:40px}#camp .go{flex-shrink:0;margin-top:2px;padding:8px 25px}
 @media(max-width:600px){#ups{max-height:57dvh}.dp-wrap{width:100%}.magic-slot select{flex:1}.up{width:calc(100% - 24px)}#camp{padding:8px}}
 </style></head>
 <body>
@@ -288,8 +288,9 @@ function campLayout(set,trees,rocks){const C=18;
   for(let i=0;i<10;i++){const x=RI(5,MW-6),y=RI(5,MH-6);if(Math.hypot(x-C,y-C)>11&&!solid[y*MW+x]){rocks.push([x,y,R(.5,1)]);solid[y*MW+x]=1;}}
   fires.push([C+.5,C+.5]);solid[C*MW+C]=1;}
 function buildStations(SP2){const st=(id,n,x,y,spr,h,txt)=>{if(SP2&&spr){const xs=Array.isArray(spr)?spr:[[spr,0,0,h]];for(const [sn,dx,dz,hh] of xs)SP2(sn,x+.5+dx,y+.5+dz,hh);}solid[y*MW+x]=1;STN.push({id,n,x:x+.5,z:y+.5,txt});};
-  st('learn','法术学习',11,22,'pillar',2.8,'用水晶解锁各元素的蓄力法术');
-  st('staff','强化台',11,15,'rack',1.9,'每项最多 5 级，强化永久保留');
+  st('tower','法师塔',18,7,[['pillar',-2,0,4.4],['pillar',2,0,4.4],['pillar_broken',-1.2,-1.2,3],['pillar_broken',1.2,-1.2,3],['statue',0,0,3.4]],0,'学元素、学法术、升级法师塔');
+  solid[7*MW+16]=solid[7*MW+20]=1;
+  st('fountain','精灵喷泉',11,15,'well',3,'每项最多 5 级，强化永久保留');
   st('store','仓库',25,22,'crates',1.7,'');
   if(SP2){FIREA.push(SP2('fire',18.5,18.5,1.3,{noOcc:1,tint:'#ffffff'}));SP2('tent_big',14,12,3.4);solid[11*MW+13]=1;SP2('tent',23,11,2.8);solid[10*MW+22]=1;SP2('fence',8,19,1.5);SP2('fence',29,19,1.5);}
 
@@ -928,12 +929,12 @@ const NAME=()=>META.name||'旅人';
 function saveMeta(){try{localStorage.setItem('wildmage',JSON.stringify(META));}catch(e){}}
 let STNOPEN=null;
 function openStation(st){if(st.id==='portal'&&!departure)planDeparture();STNOPEN=st;running=false;AUDIO.stopLoops();keys={};mouse.down=false;if(P)P.ch=-1;$('camp').classList.remove('hide');$('stnT').textContent=st.n;$('gem').textContent=`仓库水晶：${META.gem}`;
-  const ids=st.id==='staff'?UPS.map(u=>u.id):[];
-  $('stnD').textContent=st.id==='portal'?`这次：${TIMEWEATHER.weather[departure.weather].name} · ${TIMEWEATHER.periods[departure.tod0].name}出发。搭配左右手元素与三个蓄力槽，传送进荒野。搜宝箱，站进蓝色光柱撤离；倒下会丢掉背包。`:st.id==='store'?'带回来的水晶都存在这里。以后可以存放战利品。':st.txt;
+  const ids=st.id==='fountain'?UPS.map(u=>u.id):[];
+  $('stnD').textContent=st.id==='portal'?`这次：${TIMEWEATHER.weather[departure.weather].name} · ${TIMEWEATHER.periods[departure.tod0].name}出发。搭配左右手已解锁元素与已开放蓄力槽，传送进荒野。搜宝箱，站进蓝色光柱撤离；倒下会丢掉背包。`:st.id==='store'?'带回来的水晶都存在这里。以后可以存放战利品。':st.txt;
   $('ups').innerHTML=UPS.filter(u=>ids.includes(u.id)).map(u=>{const l=META.lv[u.id]||0,c=u.c(l),mx=l>=u.max;return `<div class="up"><b>${u.n} Lv${l}</b>${u.d}<br><button data-u="${u.id}" ${mx||META.gem<c?'disabled':''}>${mx?'已满级':'升级 · '+c+' 水晶'}</button></div>`;}).join('');
   for(const b of $('ups').querySelectorAll('button'))b.onclick=()=>{const u=UPS.find(x=>x.id===b.dataset.u),l=META.lv[u.id]||0,c=u.c(l);if(META.gem<c||l>=u.max)return;META.gem-=c;META.lv[u.id]=l+1;applyPermanentStats();AUDIO.sfx('upgrade');saveMeta();openStation(st);};
   $('depart').style.display=st.id==='portal'?'':'none';
-  BAG_SYS.onOpenStation(st);if(st.id==='learn')renderSpellLearning();}
+  BAG_SYS.onOpenStation(st);if(st.id==='tower')renderSpellLearning();}
 function closeStation(){STNOPEN=null;$('camp').classList.add('hide');running=true;}
 $('stnX').onclick=closeStation;
 function nearStation(){if(MODE!=='camp'||!P)return null;let b=null,bd=2.3;for(const st of STN){const d=Math.hypot(st.x-P.x,st.z-P.z);if(d<bd){bd=d;b=st;}}return b;}
@@ -945,7 +946,7 @@ $('depart').onclick=()=>{if(!HERO)return;if(!departure)planDeparture();const ld=
 function reset(){
   AUDIO.stopLoops();clearSpellObstacles();
   for(const z of Z)dropActor(z.a);for(const b of B)scene.remove(b.s,...b.tr);for(const f of FX)scene.remove(f.s);for(const d of DROPS)scene.remove(d.s);
-  for(const q of ZONES)scene.remove(q.m);ZONES.length=0;PAUSE=false;if(typeof closeAltar==='function')closeAltar(true);Z=[];B=[];FX=[];DROPS=[];EV.length=0;FLOW=null;flowT=0;NUMS.length=0;SPKS.length=0;for(const g of RINGS)scene.remove(g.m);RINGS.length=0;buildWorld();makeFires();
+  for(const q of ZONES)scene.remove(q.m);ZONES.length=0;PAUSE=false;if(typeof closeAltar==='function')closeAltar(true);Z=[];B=[];FX=[];DROPS=[];EV.length=0;FLOW=null;flowT=0;NUMS.length=0;SPKS.length=0;for(const g of RINGS)scene.remove(g.m);RINGS.length=0;buildWorld();makeFires();resetCampFire();
   if(P)dropActor(P.a);
   const mhp=Math.round(100*(1+.1*META.lv.hp)),mmp=100*(1+.1*META.lv.mp);P={slots:newSlots(),g:{dmg:0,ms:0,mhpMul:0},chSlot:0,x:MW/2,z:MH/2,r:.3,hp:mhp,mhp,bag:0,copper:0,pot:1+META.lv.pot,ex:0,mp:mmp,mmp,sp:0,ch:-1,aim:0,cd:0,inv:0,walk:0,kills:0,dt:0,dcd:0,dvx:0,dvz:0,hurtT:0,castT:0,anT:0,a:actor(1)};
   BAG_SYS.onReset();
@@ -997,9 +998,9 @@ const EV=[],ZONES=[],later=(t,fn)=>EV.push({t,fn});
 const CAST_SFX=['cast_arcane','cast_ice','cast_water','cast_thunder','cast_earth'],BIG_SFX=['big_arcane','big_ice','big_water','big_thunder','big_earth'],BOOM_SFX=['boom_arcane','boom_ice','boom_water','boom_thunder','boom_earth'];
 const dmgK=()=>(1+META.lv.dmg*.08)*(1+(P.g?.dmg||0));
 function newSlots(){return ['fire','ice','nova','storm'].map((id,i)=>({id,el:i<2?id:CFG.scrolls[id].el,m:{},cdT:0}));}
-function syncSpells(){P.loadout??=JSON.parse(JSON.stringify(DEFAULT_LOADOUT));P.runes??=[[],[]];P.g??={dmg:0,ms:0,mhpMul:0};P.slots??=newSlots();P.loadout.stages=validMagicLoadout(P.loadout).stages;for(let i=0;i<4;i++){const sl=P.slots[i];sl.id=i<2?(SPELL_POOLS[P.loadout.el?.[i]]?P.loadout.el[i]:DEFAULT_LOADOUT.el[i]):(CFG.scrolls[P.loadout.scrolls?.[i-2]]?P.loadout.scrolls[i-2]:null);sl.el=i<2?sl.id:(CFG.scrolls[sl.id]?.el||'arcane');sl.m={};if(i<2){const src=P._runeSlots&&P._runeSlots[i]?P._runeSlots[i].filter(Boolean):(P.runes[i]||[]).map(id=>({id,rar:1}));for(const ru of [...src.slice(0,3),...((P.bless&&P.bless[i])||[])])sl.m[ru.id]=(sl.m[ru.id]||0)+(ru.rar||1);}}}
+function syncSpells(){P.loadout??=JSON.parse(JSON.stringify(DEFAULT_LOADOUT));P.runes??=[[],[]];P.g??={dmg:0,ms:0,mhpMul:0};P.slots??=newSlots();const valid=validMagicLoadout(P.loadout);P.loadout.el=valid.el;P.loadout.stages=valid.stages;for(let i=0;i<4;i++){const sl=P.slots[i];sl.id=i<2?(SPELL_POOLS[P.loadout.el?.[i]]?P.loadout.el[i]:DEFAULT_LOADOUT.el[i]):(CFG.scrolls[P.loadout.scrolls?.[i-2]]?P.loadout.scrolls[i-2]:null);sl.el=i<2?sl.id:(CFG.scrolls[sl.id]?.el||'arcane');sl.m={};if(i<2){const src=P._runeSlots&&P._runeSlots[i]?P._runeSlots[i].filter(Boolean):(P.runes[i]||[]).map(id=>({id,rar:1}));for(const ru of [...src.slice(0,3),...((P.bless&&P.bless[i])||[])])sl.m[ru.id]=(sl.m[ru.id]||0)+(ru.rar||1);}}}
 const slotM=(sl,k)=>sl.m[k]||0;
-function chargeStage(i=P.chSlot){return CFG.charge.filter(t=>P.ch>=t*chargeTime(i)).length;}
+function chargeStage(i=P.chSlot){return Math.min(towerLevel(),CFG.charge.filter(t=>P.ch>=t*chargeTime(i)).length);}
 function beginCharge(i){if(PAUSE||BAG_SYS.open||!running||P.hp<=0||P.dt>0||P.recall||P.ch>=0)return;syncSpells();P.ch=0;P.chSlot=i;P.fullFired=false;}
 function release(i){if(P.ch<0||P.chSlot!==i)return;syncSpells();const stage=chargeStage(i);P.ch=-1;AUDIO.updateCharge(-1,CHG,0,false);if(P.hp>0&&P.dt<=0)castShoot(i,stage);}
 function assist(dir,rng=16){let best=null,bs=1e9;for(const z of Z){if(z.hp<=0)continue;const dx=z.x-P.x,dz=z.z-P.z,d=Math.hypot(dx,dz);if(d>rng)continue;let da=Math.atan2(dz,dx)-dir;da=Math.atan2(Math.sin(da),Math.cos(da));if(Math.abs(da)>.32)continue;const sc=d+Math.abs(da)*18;if(sc<bs){bs=sc;best=z;}}return best;}
@@ -1056,25 +1057,31 @@ const SPELL_POOLS={
 const MAGIC={learnCost:[20,40,70],tapDmg:{fire:23,ice:21,thunder:24,water:20,earth:42},tapCd:{earth:.7},damage:[0,52,90,160],radius:[1,2.4,3.8,5],duration:[0,2,4,5],blockTime:[0,1.5,1.8,2],tick:.35};
 const CHARGE_SPELLS={};
 for(const [el,pools] of Object.entries(SPELL_POOLS))pools.forEach((pool,stage)=>pool.forEach(([n,id],variant)=>{CHARGE_SPELLS[id]={id,n,el,stage:stage+1,variant};}));
+const TOWER={elementCost:80,upgrade:[null,{shards:1,gem:100},{shards:2,gem:200}]};
+function towerLevel(){return META.magic.tower;}
+function elementKnown(el){return META.magic.elements.includes(el);}
+function grantTowerBasics(){for(const el of META.magic.elements)for(let j=0;j<towerLevel();j++){const id=SPELL_POOLS[el][j][0][1];if(!META.magic.learned.includes(id))META.magic.learned.push(id);}}
 function normalizeMagic(){
  META.lv=Object.assign({dmg:0,hp:0,pot:0,mp:0,charge:0,move:0},META.lv||{});
  for(const k of Object.keys(META.lv))META.lv[k]=Math.max(0,Math.min(5,Math.floor(+META.lv[k]||0)));
- META.gem=Math.max(0,+META.gem||0);META.magic??={};
+ META.gem=Math.max(0,+META.gem||0);META.towerShards=Math.max(0,Math.floor(+META.towerShards||0));
+ if(!META.magic||typeof META.magic!=='object'||Array.isArray(META.magic))META.magic={};
+ META.magic.tower=Math.max(1,Math.min(3,Math.floor(+META.magic.tower||1)));
+ META.magic.elements=[...new Set(['fire','ice',...(Array.isArray(META.magic.elements)?META.magic.elements.filter(e=>SPELL_POOLS[e]):[])])];
  if(!Array.isArray(META.magic.learned))META.magic.learned=[];
- for(const pools of Object.values(SPELL_POOLS))for(const pool of pools)if(!META.magic.learned.includes(pool[0][1]))META.magic.learned.push(pool[0][1]);
- META.magic.loadout=validMagicLoadout(META.magic.loadout||{el:['fire','ice']});
+ grantTowerBasics();META.magic.loadout=validMagicLoadout(META.magic.loadout||{el:['fire','ice']});
 }
 function validMagicLoadout(ld){
- const el=[0,1].map(i=>SPELL_POOLS[ld?.el?.[i]]?ld.el[i]:['fire','ice'][i]);
- const stages=el.map((e,i)=>SPELL_POOLS[e].map((pool,j)=>{const id=ld?.stages?.[i]?.[j];return pool.some(v=>v[1]===id)&&META.magic.learned.includes(id)?id:pool[0][1];}));
+ const el=[0,1].map(i=>SPELL_POOLS[ld?.el?.[i]]&&elementKnown(ld.el[i])?ld.el[i]:['fire','ice'][i]);
+ const stages=el.map((e,i)=>SPELL_POOLS[e].map((pool,j)=>{if(j>=towerLevel())return null;const id=ld?.stages?.[i]?.[j];return pool.some(v=>v[1]===id)&&META.magic.learned.includes(id)?id:pool[0][1];}));
  return {el,stages};
 }
 normalizeMagic();
 const handBonus=(i,k)=>P.slots?.[i]?.m?.[k]||0;
 function chargeTime(i=P.chSlot){return Math.max(.2,1-.06*META.lv.charge)*Math.pow(.8,handBonus(i,'chargeFast'))/ (1+.12*handBonus(i,'handCharge'));}
-function selectedSpell(i,stage){return CHARGE_SPELLS[P.loadout.stages?.[i]?.[stage-1]]||CHARGE_SPELLS[SPELL_POOLS[P.slots[i].el][stage-1][0][1]];}
+function selectedSpell(i,stage){stage=Math.max(1,Math.min(towerLevel(),stage));const el=P.slots[i].el,pool=SPELL_POOLS[el][stage-1],id=P.loadout.stages?.[i]?.[stage-1];return CHARGE_SPELLS[pool.some(v=>v[1]===id)&&META.magic.learned.includes(id)?id:pool[0][1]];}
 function castShoot(i,stage=0,bonus=false){
- if(PAUSE||BAG_SYS.open||!running||P.hp<=0)return;syncSpells();const sl=P.slots[i],el=sl.el,m={...sl.m};
+ if(PAUSE||BAG_SYS.open||!running||P.hp<=0)return;syncSpells();stage=Math.min(towerLevel(),Math.max(0,stage|0));const sl=P.slots[i],el=sl.el,m={...sl.m};
  if(!bonus&&sl.cdT>0)return;
  const cost=bonus?0:CFG.cost[stage]*(1-(P.g.mpcut||0));if(P.mp<cost){say('魔力不足');AUDIO.sfx('no_mp');return;}
  P.mp-=cost;
@@ -1113,7 +1120,7 @@ function emitMagic(id,c){
  case 'iceground':ground(x,z,r,5,dmg*.4,{slow:1.5});break;
  case 'domain':impact(x,z,r,dmg,{frz:2.5});ground(x,z,r,3,dmg*.2,{slow:1});break;
  case 'blizzard':ground(x,z,r,5,dmg*.5,{slow:1.5,rain:true,frz:.35});break;
- case 'zero':for(const e of Z){const v=new THREE.Vector3(e.x,1,e.z).project(camera);if(e.hp>0&&Math.abs(v.x)<1.1&&Math.abs(v.y)<1.1&&v.z<1){fxSpr('ice_break',e.x,.7,e.z,2,.4);hurt(e,dmg,P.x,P.z,0,{...ctx,frz:2});}}break;
+ case 'zero':for(const e of Z){if(e.hp>0){fxSpr('ice_break',e.x,.7,e.z,2,.4);hurt(e,dmg,P.x,P.z,0,{...ctx,frz:2});}}break;
  case 'beam':path(12,(X,Z)=>{fxSpr('chain_lightning',X,1,Z,2*size,.25);area(X,Z,.85*size,dmg*.7,1,ctx);},1);break;
  case 'ball':{const b=missile(a,{sc:2.5*size,speed:7,life:2,pierce:99,boom:(X,Z)=>impact(X,Z,2*size,dmg*.5)});b.pulse={ctx,dmg:dmg*.2,r:2*size,t:0};break;}
  case 'chain':chainAt(P.x,P.z,5+2*(m.chainPlus||0),dmg,size,ctx,a);break;
@@ -1183,7 +1190,7 @@ function tickZones(dt){
  for(let i=ZONES.length-1;i>=0;i--)if(ZONES[i].t>=ZONES[i].T)ZONES.splice(i,1);
 }
 function homeProj(b,dt){if(!b.o.home)return;let nb=null,nd=10;for(const e of Z)if(e.hp>0&&!b.hitSet.has(e)){const d=Math.hypot(e.x-b.x,e.z-b.z);if(d<nd){nd=d;nb=e;}}if(!nb)return;const sp=Math.hypot(b.vx,b.vz),cur=Math.atan2(b.vz,b.vx),da=Math.atan2(Math.sin(Math.atan2(nb.z-b.z,nb.x-b.x)-cur),Math.cos(Math.atan2(nb.z-b.z,nb.x-b.x)-cur)),a=cur+da*Math.min(1,dt*(3+2*b.o.home));b.vx=Math.cos(a)*sp;b.vz=Math.sin(a)*sp;}
-function spellTick(dt){syncSpells();tickSpellObstacles(dt);if(P.ch>=0){const m=P.slots[P.chSlot].m,full=CHG*chargeTime();if(P.ch>=full&&!P.fullFired){P.fullFired=true;if(P.g.fullEcho)castShoot(P.chSlot,2,true);}if(P.ch>=full+CFG.hold+(m.holdLong||0))release(P.chSlot);}}
+function spellTick(dt){syncSpells();tickSpellObstacles(dt);if(P.ch>=0){const full=CFG.charge[towerLevel()-1]*chargeTime();P.ch=Math.min(P.ch,full);if(P.ch>=full&&!P.fullFired){P.fullFired=true;if(towerLevel()>=2&&P.g.fullEcho)castShoot(P.chSlot,2,true);}}}
 function drawBar(){$('spl').innerHTML='';return;syncSpells();$('spl').innerHTML=[0,1,2].map(i=>{const it=P.loadout.items?.[i],c=CFG.items[it?.id];return `<div class="sk"><kbd>${i+1}</kbd><b>${c?.icon||'—'} ${it?.n||0}</b><small>${c?.n||'空'}</small></div>`;}).join('');}
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))return;if(e.code==='KeyN'&&!e.repeat){AUDIO.toggleMute();return;}if(BAG_SYS.onKeyDown(e))return;if(e.code==='Escape'&&STNOPEN){closeStation();return;}if(e.code==='KeyF'&&running){const st=nearStation();if(st){openStation(st);return;}}keys[e.code]=1;if(!running||PAUSE||BAG_SYS.open||e.repeat)return;if(e.code==='Space'){e.preventDefault();dash();}});
 addEventListener('keyup',e=>keys[e.code]=0);cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});cv.addEventListener('mousedown',e=>{if(e.button===0||e.button===2){mouse.x=e.clientX;mouse.y=e.clientY;beginCharge(e.button===2?1:0);}});addEventListener('mouseup',e=>{if(running&&(e.button===0||e.button===2))release(e.button===2?1:0);});cv.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('blur',()=>{keys={};stickL=stickR=null;if(P)P.ch=-1;});
@@ -1231,7 +1238,7 @@ function update(dt){
   if(P.recall){mx=mz=0;}if(P.dt>0){P.dt-=dt;moveBody(P,P.dvx*12*dt,P.dvz*12*dt);}else{{const k=P.ch>=0?CFG.slow:1;moveBody(P,mx*4.6*(1+.04*META.lv.move)*(1+(P.g.ms||0))*k*dt,mz*4.6*(1+.04*META.lv.move)*(1+(P.g.ms||0))*k*dt);}if(ml>.1)P.walk+=dt*8;}
   if(stickR){const dx=stickR.x-stickR.ox,dy=stickR.y-stickR.oy;if(Math.hypot(dx,dy)>10)P.aim=Math.atan2(dy,dx);}
   else if(!TOUCH){ndc.set(mouse.x/innerWidth*2-1,-(mouse.y/innerHeight)*2+1);ray.setFromCamera(ndc,camera);if(ray.ray.intersectPlane(plane,tmpV))P.aim=Math.atan2(tmpV.z-P.z,tmpV.x-P.x);}
-  unstick(P);for(const sl of P.slots)if(sl.cdT>0)sl.cdT-=dt;P.mp=Math.min(P.mmp,P.mp+14*(1+.1*META.lv.mp)*(1+(P.g.mpreg||0))*dt);if(P.ch>=0)P.ch+=dt;AUDIO.updateCharge(P.ch,CHG,EL[P.slots[P.chSlot].el].si,P.hp>0);tickZones(dt);spellTick(dt);
+  unstick(P);for(const sl of P.slots)if(sl.cdT>0)sl.cdT-=dt;P.mp=Math.min(P.mmp,P.mp+14*(1+.1*META.lv.mp)*(1+(P.g.mpreg||0))*dt);if(P.ch>=0)P.ch+=dt;AUDIO.updateCharge(P.ch,CFG.charge[towerLevel()-1]*chargeTime(),EL[P.slots[P.chSlot].el].si,P.hp>0);tickZones(dt);spellTick(dt);
   for(const e of EV)e.t-=dt;for(const e of EV.filter(e=>e.t<=0))e.fn();for(let i=EV.length-1;i>=0;i--)if(EV[i].t<=0)EV.splice(i,1);
   if(P.inv>0)P.inv-=dt;
   if(MODE==='camp'){S.t=0;}else{
@@ -1315,9 +1322,9 @@ function draw(dt){
   occlude(dt);castL.intensity*=.8;if(P.ch>.2&&running){light(P.x+Math.cos(P.aim)*.6,P.z+Math.sin(P.aim)*.6,EL[P.slots[P.chSlot].el].c,P.ch>=CHG?18+Math.sin(S.t*30)*6:P.ch/CHG*14);}
   $('hp').firstChild.style.width=Math.max(0,P.hp)/P.mhp*100+'%';$('hp').lastChild.textContent=`${Math.max(0,P.hp|0)}/${P.mhp}`;$('mp').firstChild.style.width=P.mp/P.mmp*100+'%';$('mp').lastChild.textContent=`${P.mp|0}/${P.mmp}`;{const left=Math.max(0,S.T-S.t);$('time').style.display=MODE==='camp'?'none':'';const ns=nearStation()||(typeof nearAltarHint==='function'?nearAltarHint():null);$('hint').style.display=ns&&running?'block':'none';if(ns)$('hint').textContent=ns.raw?ns.n:(TOUCH?'点这里：':'按 F：')+ns.n;$('time').textContent=S.rage?'狂暴！':`${left/60|0}:${(left%60|0).toString().padStart(2,'0')}`;}$('info').textContent=MODE==='camp'?'营地':`击倒 ${P.kills}　第 ${S.wave} 波`;$('bag').innerHTML=BAG_SYS.hudHtml();$('bPt').textContent='药水'+P.pot;
   {const dx=EX.x-P.x,dz=EX.z-P.z,d=Math.hypot(dx,dz),a=$('arw');if(d<6||MODE==='camp')a.style.display='none';else{a.style.display='block';const rr=Math.min(innerWidth,innerHeight)*.28;a.style.transform=`translate(${Math.cos(Math.atan2(dz,dx))*rr}px,${Math.sin(Math.atan2(dz,dx))*rr}px) rotate(${Math.atan2(dz,dx)}rad)`;}
-   const bar=$('bar');let pr=P.ex/6;for(const c of CH)if(!c.open&&c.p>0)pr=Math.max(pr,c.p/.8);$('chg').textContent=P.recall?`回城 ${Math.max(0,10-P.recall.t).toFixed(1)} 秒`:(P.ch>=0?`${chargeStage()?selectedSpell(P.chSlot,chargeStage()).n:SPELLS[P.slots[P.chSlot].el].n} · ${chargeStage()} 段 · ${CFG.cost[chargeStage()]} 魔力`: '');drawBar();if(P.ch>=0)pr=Math.max(pr,Math.min(1,P.ch/(CHG*chargeTime())));if(P.recall)pr=Math.max(pr,P.recall.t/10);bar.style.display=pr>0?'block':'none';bar.firstChild.style.width=pr*100+'%';}
+   const bar=$('bar');let pr=P.ex/6;for(const c of CH)if(!c.open&&c.p>0)pr=Math.max(pr,c.p/.8);$('chg').textContent=P.recall?`回城 ${Math.max(0,10-P.recall.t).toFixed(1)} 秒`:(P.ch>=0?`${chargeStage()?selectedSpell(P.chSlot,chargeStage()).n:SPELLS[P.slots[P.chSlot].el].n} · ${chargeStage()} 段 · ${CFG.cost[chargeStage()]} 魔力`: '');drawBar();if(P.ch>=0)pr=Math.max(pr,Math.min(1,P.ch/(CFG.charge[towerLevel()-1]*chargeTime())));if(P.recall)pr=Math.max(pr,P.recall.t/10);bar.style.display=pr>0?'block':'none';bar.firstChild.style.width=pr*100+'%';}
   for(const [k,s] of [['L',stickL],['R',stickR]]){const el=stkEl[k];if(!s){el.style.display='none';continue;}el.style.display='block';el.style.left=s.ox+'px';el.style.top=s.oy+'px';const dx=s.x-s.ox,dy=s.y-s.oy,d=Math.hypot(dx,dy),q=Math.min(1,28/(d||1));el.firstChild.style.transform=`translate(${dx*q}px,${dy*q}px)`;}
-  renderFrame();
+  tickCampFire(dt);renderFrame();
 }
 
 /* ===== [调试] 开始：网址带 ?debug 时显示，按 ` 键开关 ===== */
@@ -1331,7 +1338,7 @@ if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText
     row('时段',TIMEWEATHER.periods.map((p,i)=>btn('t:'+i,p.name)).join(''))+
     row('时间',btn('time:300','跳到 5 分')+btn('time:590','快天黑')+btn('time:601','狂暴'))+
     row('主角',btn('god','无敌 开/关')+btn('heal','回满')+btn('mp','魔力无限')+btn('fast','移速 ×2'))+
-    row('成长',btn('learnall','学会全部法术')+btn('maxups','强化全满'))+
+    row('成长',btn('learnall','学会全部元素和法术')+btn('tower3','塔升到 3 阶')+btn('shards','塔之碎片 +2')+btn('maxups','强化全满'))+
     row('资源',btn('gem','水晶 +500')+btn('cu','+500 铜币')+btn('rune1','随机祝福')+btn('rune3','随机史诗祝福'))+
     row('怪物',btn('pack','刷一群')+btn('elite','刷精英')+btn('killall','清屏')+btn('peace','怪物不动 开/关'))+
     row('传送',btn('tpx','撤离点')+btn('tpa','最近祭坛')+btn('tpc','最近营地')+btn('tpch','最近宝箱'))+
@@ -1350,7 +1357,7 @@ if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText
     if(k==='w'){S.weather=v;}else if(k==='t'){S.tod0=+v;S.t=0;}else if(k==='time'){S.t=+v;}
     else if(k==='god'){god=!god;say('无敌 '+(god?'开':'关'));}else if(k==='heal'){P.hp=P.mhp;P.mp=P.mmp;}else if(k==='mp'){mpInf=!mpInf;say('魔力无限 '+(mpInf?'开':'关'));}
     else if(k==='fast'){P.g.ms=(P.g.ms||0)>=1?0:1;say('移速 '+((P.g.ms||0)>=1?'×2':'正常'));}
-    else if(k==='learnall'){META.magic.learned=Object.keys(CHARGE_SPELLS);saveMeta();if(STNOPEN)openStation(STNOPEN);say('已学会全部法术');}else if(k==='maxups'){for(const u of UPS)META.lv[u.id]=5;applyPermanentStats();saveMeta();if(STNOPEN)openStation(STNOPEN);say('六项强化全满');}else if(k==='gem'){META.gem+=500;saveMeta();if(STNOPEN)openStation(STNOPEN);say('+500 水晶');}else if(k==='cu'){P.copper=(P.copper||0)+500;say('+500 铜币');}
+    else if(k==='learnall'){META.magic.elements=Object.keys(SPELL_POOLS);META.magic.learned=Object.keys(CHARGE_SPELLS);saveMeta();if(STNOPEN)openStation(STNOPEN);say('已学会全部元素和法术');}else if(k==='tower3'){META.magic.tower=3;grantTowerBasics();META.magic.loadout=validMagicLoadout(META.magic.loadout);saveMeta();if(STNOPEN)openStation(STNOPEN);say('法师塔已升到 3 阶');}else if(k==='shards'){META.towerShards+=2;saveMeta();if(STNOPEN)openStation(STNOPEN);say('塔之碎片 +2');}else if(k==='maxups'){for(const u of UPS)META.lv[u.id]=5;applyPermanentStats();saveMeta();if(STNOPEN)openStation(STNOPEN);say('六项强化全满');}else if(k==='gem'){META.gem+=500;saveMeta();if(STNOPEN)openStation(STNOPEN);say('+500 水晶');}else if(k==='cu'){P.copper=(P.copper||0)+500;say('+500 铜币');}
     else if(k==='rune1'||k==='rune3'){const ids=['multi','pierce','split','home','size','rate','dmg','chargeFast','holdLong','burnSpread','iceShard','chainPlus','wetLong'];const id=ids[Math.random()*ids.length|0];const sl=Math.random()<.5?0:1;P.bless=P.bless||[[],[]];P.bless[sl].push({id,rar:k==='rune3'?3:1+(Math.random()*3|0)});syncSpells();say(`祝福：${['左键','右键'][sl]} ${id}`);}
     else if(k==='pack'){if(MODE==='wild')spawnPack();}else if(k==='elite'){if(MODE==='wild'){spawnPack();for(const z of Z.slice(-6)){z.hp*=4;z.mhp*=4;z.big=1.4;}}}
     else if(k==='killall'){for(const z of Z)if(z.hp>0&&Math.hypot(z.x-P.x,z.z-P.z)<30)hurt(z,99999,P.x,P.z,3,{noStack:1});}
@@ -1375,12 +1382,43 @@ let tipI=Math.random()*TIPS.length|0;const tipT=setInterval(()=>{const t=$('tip'
 let LDN=0;const LDT=24;function ldTick(){LDN++;const i=$('ldbar')?.firstChild;if(i)i.style.width=Math.min(100,LDN/LDT*100)+'%';}
 $('go').textContent='载入中…';
 /* ===== [背包] 开始 ===== */
+/* 营地篝火使用渲染时间，营地 S.t 固定为零时也持续活动。 */
+const CAMP_FIRE={time:0,group:null,embers:null,sparks:[],smoke:[],light:1,target:1,next:0,smokeTex:null};
+function resetCampFire(){
+ const f=CAMP_FIRE;
+ if(f.group){scene.remove(f.group);if(f.embers){f.embers.geometry.dispose();f.embers.material.dispose();}for(const q of f.smoke)q.sprite.material.dispose();}
+ f.group=null;f.embers=null;f.sparks=[];f.smoke=[];
+ if(MODE!=='camp')return;
+ f.group=new THREE.Group();f.group.position.set(18.5,0,18.5);scene.add(f.group);f.light=f.target=1;f.next=0;
+ const pos=new Float32Array(24*3),colors=new Float32Array(24*3),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+ f.embers=new THREE.Points(geo,new THREE.PointsMaterial({size:.075,vertexColors:true,transparent:true,opacity:.9,depthWrite:false,blending:THREE.AdditiveBlending}));f.embers.frustumCulled=false;f.group.add(f.embers);
+ for(let i=0;i<24;i++)f.sparks.push({age:R(0,2),life:R(1.3,2.5),x:R(-.25,.25),z:R(-.2,.2),drift:R(-.15,.15)});
+ f.smokeTex??=tex(24,24,g=>{const gr=g.createRadialGradient(12,12,0,12,12,11);gr.addColorStop(0,'rgba(255,255,255,.8)');gr.addColorStop(.6,'rgba(255,255,255,.3)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,24,24);});
+ for(let i=0;i<3;i++){const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:f.smokeTex,color:'#a5a8ad',transparent:true,depthWrite:false,opacity:0}));f.group.add(sprite);f.smoke.push({sprite,age:-i*2-R(0,3),life:R(3,4.5),drift:R(-.1,.1)});}
+}
+function tickCampFire(dt){
+ if(MODE!=='camp'||!CAMP_FIRE.group)return;const f=CAMP_FIRE;f.time+=dt;f.next-=dt;
+ if(f.next<=0){f.next=R(.15,.45);f.target=R(.93,1.07);}f.light+=(f.target-f.light)*Math.min(1,dt*5);
+ for(const light of FIREL)if(light.intensity>0){light.intensity=(STY?20:11)*f.light;light.distance=(STY?17:12)*(1+(f.light-1)*.65);}
+ for(const flame of FIREA){const b=flame.userData.campBase??={scale:flame.scale.clone(),x:flame.position.x};flame.scale.set(b.scale.x*(1+Math.sin(f.time*5.2)*.04),b.scale.y*(1+Math.sin(f.time*7.1)*.055),b.scale.z);flame.position.x=b.x+Math.sin(f.time*4.3)*.035;flame.material.rotation=Math.sin(f.time*3.8)*.025;}
+ if(PROP)for(const flame of FIREA)flame.material.map=PROP.fire[(f.time*8|0)%4].t;
+ const pos=f.embers.geometry.attributes.position,col=f.embers.geometry.attributes.color;
+ f.sparks.forEach((p,i)=>{p.age+=dt;if(p.age>p.life){p.age=0;p.life=R(1.3,2.5);p.x=R(-.25,.25);p.z=R(-.2,.2);p.drift=R(-.15,.15);}const t=p.age/p.life,fade=1-t;pos.setXYZ(i,p.x+p.drift*p.age+Math.sin(f.time*3+i)*.04,.45+t*2,p.z+t*.12);col.setXYZ(i,fade,.55*fade,.12*fade);});pos.needsUpdate=col.needsUpdate=true;
+ for(const q of f.smoke){q.age+=dt;if(q.age>q.life){q.age=-R(3,8);q.life=R(3,4.5);q.drift=R(-.1,.1);}if(q.age<0){q.sprite.material.opacity=0;continue;}const t=q.age/q.life;q.sprite.position.set(q.drift*q.age+.12*Math.sin(f.time),1.5+t*1.9,t*.1);q.sprite.scale.setScalar(.5+t*.9);q.sprite.material.opacity=Math.sin(t*Math.PI)*.14;q.sprite.material.rotation=t*.4;}
+}
+
 function renderSpellLearning(){
- const learned=META.magic.learned,el=LEARN_ELEMENT;
- $('stnD').textContent='默认法术免费掌握；学习后可在传送门对应元素、对应阶段装备。';
- $('ups').innerHTML=`<div class="dp-wrap"><div class="dp-row">${Object.keys(SPELL_POOLS).map(e=>`<button class="dp-btn ${e===el?'on':''}" data-learn-el="${e}" style="border-color:${EL[e].c}">${EL[e].n}</button>`).join('')}</div>${SPELL_POOLS[el].map((pool,j)=>`<div class="dp-sec"><h4>${j+1} 段 · 学习 ${MAGIC.learnCost[j]} 水晶</h4><div class="dp-row">${pool.map(([n,id],k)=>`<div class="up"><b>${n}</b><button data-learn="${id}" ${learned.includes(id)||META.gem<MAGIC.learnCost[j]?'disabled':''}>${learned.includes(id)?(k===0?'默认已学':'已学会'):'学习 · '+MAGIC.learnCost[j]+' 水晶'}</button></div>`).join('')}</div></div>`).join('')}</div>`;
+ const el=LEARN_ELEMENT,known=elementKnown(el),level=towerLevel(),cost=TOWER.upgrade[level];
+ $('stnT').textContent=`法师塔 · ${level} 阶`;
+ $('gem').textContent=`仓库水晶：${META.gem}　塔之碎片：${META.towerShards}`;
+ $('stnD').textContent=`当前最多蓄力 ${level} 段；升级塔会赠送所有已解锁元素的下一段基础法术。`;
+ const upgrade=cost?`<button class="dp-btn" id="towerUpgrade" ${META.gem<cost.gem||META.towerShards<cost.shards?'disabled':''}>升到 ${level+1} 阶 · ${cost.shards} 塔之碎片 + ${cost.gem} 水晶</button>`:'<span>法师塔已满阶</span>';
+ const body=known?SPELL_POOLS[el].map((pool,j)=>`<div class="dp-sec"><h4>${j+1} 段${j>=level?' · 塔等级未开放':''}</h4><div class="dp-row">${pool.map(([n,id],k)=>{const learned=META.magic.learned.includes(id),locked=j>=level;return `<div class="up"><b>${n}</b><button data-learn="${id}" ${locked||learned||META.gem<MAGIC.learnCost[j]?'disabled':''}>${locked?'需要 '+(j+1)+' 阶法师塔':learned?(k===0?'基础已学':'已学会'):'学习 · '+MAGIC.learnCost[j]+' 水晶'}</button></div>`;}).join('')}</div></div>`).join(''):`<div class="dp-sec"><h4>${EL[el].n}元素尚未解锁</h4><p>解锁后立即掌握当前塔等级可用的基础法术。</p><button class="dp-btn" id="unlockElement" ${META.gem<TOWER.elementCost?'disabled':''}>学习${EL[el].n}元素 · ${TOWER.elementCost} 水晶</button></div>`;
+ $('ups').innerHTML=`<div class="dp-wrap"><div class="dp-sec"><h4>升级法师塔</h4>${upgrade}</div><div class="dp-row">${Object.keys(SPELL_POOLS).map(e=>`<button class="dp-btn ${e===el?'on':''}" data-learn-el="${e}" style="border-color:${EL[e].c}">${EL[e].n}${elementKnown(e)?'':'（未学）'}</button>`).join('')}</div>${body}</div>`;
  for(const b of $('ups').querySelectorAll('[data-learn-el]'))b.onclick=()=>{LEARN_ELEMENT=b.dataset.learnEl;renderSpellLearning();};
- for(const b of $('ups').querySelectorAll('[data-learn]'))b.onclick=()=>{const sp=CHARGE_SPELLS[b.dataset.learn],cost=MAGIC.learnCost[sp.stage-1];if(learned.includes(sp.id)||META.gem<cost)return;META.gem-=cost;learned.push(sp.id);saveMeta();AUDIO.sfx('upgrade');$('gem').textContent=`仓库水晶：${META.gem}`;renderSpellLearning();};
+ for(const b of $('ups').querySelectorAll('[data-learn]'))b.onclick=()=>{const sp=CHARGE_SPELLS[b.dataset.learn],price=MAGIC.learnCost[sp.stage-1];if(!elementKnown(sp.el)||sp.stage>towerLevel()||META.magic.learned.includes(sp.id)||META.gem<price)return;META.gem-=price;META.magic.learned.push(sp.id);saveMeta();AUDIO.sfx('upgrade');renderSpellLearning();};
+ if($('unlockElement'))$('unlockElement').onclick=()=>{if(elementKnown(el)||META.gem<TOWER.elementCost)return;META.gem-=TOWER.elementCost;META.magic.elements.push(el);grantTowerBasics();saveMeta();AUDIO.sfx('upgrade');renderSpellLearning();};
+ if($('towerUpgrade'))$('towerUpgrade').onclick=()=>{const c=TOWER.upgrade[towerLevel()];if(!c||META.gem<c.gem||META.towerShards<c.shards)return;META.gem-=c.gem;META.towerShards-=c.shards;META.magic.tower++;grantTowerBasics();META.magic.loadout=validMagicLoadout(META.magic.loadout);saveMeta();AUDIO.sfx('upgrade');renderSpellLearning();};
 }
 let LEARN_ELEMENT='fire';
 function applyPermanentStats(){if(!P)return;const old=P.mhp;P.mhp=Math.max(10,Math.round(100*(1+.1*META.lv.hp)*(1+(P.g.mhpMul||0))));P.hp=Math.min(P.mhp,P.hp+Math.max(0,P.mhp-old));P.mmp=100*(1+.1*META.lv.mp);P.mp=Math.min(P.mmp,P.mp);}
@@ -1538,8 +1576,10 @@ const BAG_SYS=(()=>{
     }
   }
 
+  const isTowerShard=item=>item?.type==='material'&&item.id==='towerShard';
   function itemLabel(item){
     if(!item)return {n:'',c:'#c8b898',d:'',tag:''};
+    if(isTowerShard(item))return {n:'塔之碎片'+(item.n>1?'×'+item.n:''),c:'#ffd681',bg:'rgba(255,214,129,.16)',d:'法师塔升级材料 · 撤离后入库，死亡丢失，不能放入安全箱',tag:'材料'};
     if(item.type==='rune'){
       const rd=RUNE_DEF[item.id]||{n:item.id,d:''};
       const ra=RAR_DEF[item.rar||1]||RAR_DEF[1];
@@ -1576,7 +1616,7 @@ const BAG_SYS=(()=>{
       say('背包已满');
       return false;
     }
-    P._bag[idx]=Object.assign({},item);
+    P._bag[idx]=Object.assign({},item);if(isTowerShard(item))P._bag[idx].n=Math.max(1,Math.floor(+item.n||1));
     if(isOpen)renderBagModal();
     return true;
   }
@@ -1584,6 +1624,7 @@ const BAG_SYS=(()=>{
   // 共享全局接口：祭坛 AI 会调用 window.GAME.addItem(item)
   window.GAME=window.GAME||{};
   window.GAME.addItem=addItem;
+  window.GAME.addTowerShard=(n=1)=>addItem({type:'material',id:'towerShard',n});
 
   function getRefItem(ref){
     if(!ref||!P)return null;
@@ -1621,6 +1662,7 @@ const BAG_SYS=(()=>{
     if(from.area===to.area&&from.i===to.i&&from.s===to.s)return;
     const a=getRefItem(from),b=getRefItem(to);
     if(!a)return;
+    if((to.area==='safe'&&isTowerShard(a))||(from.area==='safe'&&isTowerShard(b))){say('塔之碎片不能放进安全箱，需成功撤离带回');return;}
     if(to.area==='rune'){
       const chk=canSocketRune(to.s,a);
       if(!chk.ok){say(chk.msg);return;}
@@ -1899,6 +1941,7 @@ const BAG_SYS=(()=>{
     const rHtml=rs.length?rs.map(r=>{const inf=itemLabel(r);return `<span class="st-chip" style="border-color:${inf.c};color:${inf.c}">${inf.n}（${inf.tag}）</span>`;}).join(''):'<span style="color:#706050">暂无符文，去荒野击杀精英或开宝箱收集吧</span>';
     $('stnD').textContent='存放带回来的东西。';
     $('ups').innerHTML=`<div class="dp-wrap">
+      <div class="dp-sec"><h4>塔之碎片 ×${META.towerShards}</h4><p>成功撤离后入库，用于法师塔进阶。</p></div>
       <div class="dp-sec"><h4>符文仓库（共 ${rs.length} 枚）</h4><div class="st-grid">${rHtml}</div></div>
     </div>`;
   }
@@ -1921,8 +1964,8 @@ const BAG_SYS=(()=>{
   function saveDepartMagic(){const ld=validMagicLoadout(departSel);departSel.el=ld.el;departSel.stages=ld.stages;META.magic.loadout=JSON.parse(JSON.stringify(ld));saveMeta();}
   function renderPortalPanel(){
     saveDepartMagic();
-    $('ups').innerHTML=`<div class="dp-wrap">${[0,1].map(i=>`<div class="dp-sec"><h4>${i===0?'左手 · 左键':'右手 · 右键'}</h4><div class="dp-row">${EL_LIST.map(e=>`<button class="dp-btn ${departSel.el[i]===e?'on':''}" data-el="${i}:${e}" style="border-color:${EL[e].c}">${EL[e].n}</button>`).join('')}</div><p style="color:${EL[departSel.el[i]].c}">点按固定：${SPELLS[departSel.el[i]].n}</p>${SPELL_POOLS[departSel.el[i]].map((pool,j)=>`<label class="magic-slot">蓄力 ${j+1} 段 <select data-stage="${i}:${j}">${pool.filter(([,id])=>META.magic.learned.includes(id)).map(([n,id])=>`<option value="${id}" ${departSel.stages[i][j]===id?'selected':''}>${n}</option>`).join('')}</select></label>`).join('')}</div>`).join('')}<p>搭配已自动保存。新法术请到「法术学习」解锁。</p></div>`;
-    for(const b of $('ups').querySelectorAll('[data-el]'))b.onclick=()=>{const [i,el]=b.dataset.el.split(':');departSel.el[+i]=el;departSel.stages[+i]=SPELL_POOLS[el].map(pool=>pool[0][1]);saveDepartMagic();renderPortalPanel();};
+    $('ups').innerHTML=`<div class="dp-wrap">${[0,1].map(i=>`<div class="dp-sec"><h4>${i===0?'左手 · 左键':'右手 · 右键'}</h4><div class="dp-row">${EL_LIST.filter(elementKnown).map(e=>`<button class="dp-btn ${departSel.el[i]===e?'on':''}" data-el="${i}:${e}" style="border-color:${EL[e].c}">${EL[e].n}</button>`).join('')}</div><p style="color:${EL[departSel.el[i]].c}">点按固定：${SPELLS[departSel.el[i]].n}</p>${SPELL_POOLS[departSel.el[i]].slice(0,towerLevel()).map((pool,j)=>`<label class="magic-slot">蓄力 ${j+1} 段 <select data-stage="${i}:${j}">${pool.filter(([,id])=>META.magic.learned.includes(id)).map(([n,id])=>`<option value="${id}" ${departSel.stages[i][j]===id?'selected':''}>${n}</option>`).join('')}</select></label>`).join('')}</div>`).join('')}<p>搭配已自动保存。当前法师塔 ${towerLevel()} 阶；更多元素、法术和蓄力段请到法师塔解锁。</p></div>`;
+    for(const b of $('ups').querySelectorAll('[data-el]'))b.onclick=()=>{const [i,el]=b.dataset.el.split(':');if(!elementKnown(el))return;departSel.el[+i]=el;departSel.stages[+i]=SPELL_POOLS[el].map(pool=>pool[0][1]);saveDepartMagic();renderPortalPanel();};
     for(const select of $('ups').querySelectorAll('[data-stage]'))select.onchange=()=>{const [i,j]=select.dataset.stage.split(':').map(Number);departSel.stages[i][j]=select.value;saveDepartMagic();};
   }
 
@@ -1968,6 +2011,7 @@ const BAG_SYS=(()=>{
   function stashItem(it){
     if(!it)return 0;
     ensureStash();
+    if(isTowerShard(it)){META.towerShards+=Math.max(1,Math.floor(+it.n||1));return 1;}
     if(it.type==='rune'){META.stash.runes.push({type:'rune',id:it.id,rar:it.rar||1});return 1;}
     if(it.type==='scroll'&&SCROLL_DEF[it.id]){META.stash.scrolls[it.id]=(META.stash.scrolls[it.id]||0)+(it.n||1);return 1;}
     if(it.type==='item'&&ITEM_DEF[it.id]){META.stash.items[it.id]=(META.stash.items[it.id]||0)+(it.n||1);return 1;}
@@ -2002,7 +2046,7 @@ const BAG_SYS=(()=>{
     ensureStash();
     P.copper=0;
     let kept=0;
-    for(const it of P._safe)kept+=stashItem(it);
+    for(const it of P._safe)if(!isTowerShard(it))kept+=stashItem(it);
     P._bag.fill(null);P._safe.fill(null);P._runeSlots=[[null,null,null],[null,null,null]];syncPlayerRunes();
     return kept?`<br>安全箱保住了 ${kept} 件物品并带回仓库（普通背包、镶嵌符文与铜币已丢失）`:`<br>普通背包、镶嵌符文与铜币全部丢失`;
   }
@@ -2184,7 +2228,7 @@ function rollAltarCards(al){
  return ['hand','element','global'].map(category=>{
   const rar=rollAltarRarity(al.distFactor,min),slot=RI(0,1);
   let pool=category==='hand'?['handDmg','handCharge','handMulti','handRange']:category==='element'?(ELEMENT_BLESS[els[slot]]||ELEMENT_BLESS.fire):['life','speed','regen','dash','vial'];
-  if(category==='global'&&rar===3){const epics=['fifthCharge','fullEcho','dualReaction'].filter(id=>!P.g[id]);if(epics.length&&Math.random()<.4)pool=epics;}
+  if(category==='global'&&rar===3){const epics=['fifthCharge','fullEcho','dualReaction'].filter(id=>!P.g[id]&&(id!=='fullEcho'||towerLevel()>=2));if(epics.length&&Math.random()<.4)pool=epics;}
   return {kind:'blessing',id:PICK(pool),rar,slot,category};
  });
 }
