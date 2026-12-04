@@ -208,7 +208,63 @@ const shadowGeo=new THREE.CircleGeometry(.4,10);shadowGeo.rotateX(-Math.PI/2);co
 function actor(k=1){const s=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,alphaTest:.1}));const sh=new THREE.Mesh(shadowGeo,shadowMat);sh.scale.setScalar(k*1.2);scene.add(s,sh);return {s,sh,k};}
 function dropActor(a){scene.remove(a.s,a.sh);a.s.material.dispose();}
 
-/* ============ 荒野地图：96×96 格 ============ */
+/* ===== [地图结构] 区域、据点模板、道路与可破坏围墙 ===== */
+const MAP={sites:[],regions:[],walls:[],decor:[],roads:[],roadMask:null,zone:null,reserved:null,hard:null,exits:[],spawn:[4.5,72.5],bounds:null,showBounds:false,ruinNight:false};
+const mapDanger=(x,z)=>Math.max(0,Math.min(1,1-Math.hypot(x-MW/2,z-MH/2)/(MW*.5)));
+// [素材名,局部x,局部z,显示高度,阻挡宽,阻挡深]；只旋转布局坐标，贴片保持素材视角。
+const SITE_LAYOUT={
+ small:[['g_tent',0,-2,2.8,2,1],['g_roast',0,1,1.3,0,0]],
+ large:[['g_tent',-4,-2,2.7,2,1],['g_tent',4,-2,2.7,2,1],['g_barracks',0,-5,3.1,4,2],['g_roast',0,2,1.4,0,0],['g_rack',-4,2,2,1,1],['g_totem',5,3,2.8,1,1],['g_meatrack',-5,4,2,1,1],['g_pot',2,3,1.5,0,0],['g_bedroll',-2,0,.65,0,0],['g_banner',5,-4,2.8,0,0]],
+ lumber:[['logpile',-3,-2,1.6,2,1],['chopblock',0,0,1.1,1,1],['sawhorse',3,-1,1.3,1,1],['woodstack',-3,2,1.4,2,1],['wheelbarrow',3,3,1.4,1,1]],
+ mine:[['mine',0,-3,4,4,2],['minecart',-3,1,1.4,1,1],['orepile',3,0,1.1,1,1],['minebeam',4,-3,2,1,1],['tools',2,3,1.2,0,0]],
+ fort:[['g_chieftent',0,-5,4.4,5,2],['g_barracks',-5,0,3.1,4,2],['g_barracks',5,0,3.1,4,2],['g_barracks',-5,5,3.1,4,2],['g_dummy',5,4,1.7,0,0],['g_dummy',7,5,1.7,0,0],['g_rack',6,7,1.8,1,1],['g_banner',-7,-5,3,0,0],['g_banner',7,-5,3,0,0],['g_loot',3,-5,1.1,0,0]],
+ ruin:[['r_pillar',-4,-3,3.5,1,1],['r_pillar_broken',4,-3,2.8,1,1],['r_pillar_fallen',-4,2,1.1,0,0],['r_statue',4,2,3.1,1,1],['r_statue_fallen',-2,4,1,0,0],['r_stele',2,-4,2.3,1,1],['r_arch',0,5,3.5,0,0],['r_fountain',-3,0,1.8,1,1],['r_stairs',3,4,1,0,0],['r_rubble',-5,4,.7,0,0]]
+};
+const mapRot=(x,z,r)=>r===1?[-z,x]:r===2?[-x,-z]:r===3?[z,-x]:[x,z];
+function mapPos(site,x,z){const q=mapRot(x,z,site.rot);return [site.x+q[0],site.z+q[1]];}
+function mapCells(x,z,w,d){const a=[];for(let j=Math.floor(z-d/2+.5);j<Math.ceil(z+d/2);j++)for(let i=Math.floor(x-w/2+.5);i<Math.ceil(x+w/2);i++)if(i>0&&j>0&&i<MW-1&&j<MH-1)a.push(j*MW+i);return a;}
+function mapBlock(x,z,w,d){const cells=mapCells(x,z,w,d);for(const n of cells)solid[n]=1;return cells;}
+function mapAddWall(site,name,x,z,axis,gate=false,corner=false){const p=mapPos(site,x,z),vertical=(axis==='v')!==(site.rot%2===1);let n=name;if(site.rot%2){n=n.replace('_h','_TMP').replace('_v','_h').replace('_TMP','_v');}if(corner){const keys=['tl','tr','br','bl'],id=keys.indexOf(name.slice(7));n='corner_'+keys[(id+site.rot)%4];}const w=gate?(vertical?1:4):(vertical?1:2),d=gate?(vertical?4:1):(vertical?2:1),cells=mapBlock(...p,w,d);MAP.walls.push({x:p[0],z:p[1],name:n,vertical,gate,corner,cells,site,broken:false,s:null});}
+function planFort(site){for(const z of [-10,10]){for(const x of [-9,-7,-5,-3,3,5,7,9])mapAddWall(site,Math.random()<.5?'wall_h':'wall_h2',x,z,'h');mapAddWall(site,'gate_h',0,z,'h',true);}for(const x of [-10,10])for(let z=-9;z<=9;z+=2)mapAddWall(site,Math.random()<.5?'wall_v':'wall_v2',x,z,'v');for(const [name,x,z] of [['corner_tl',-10,-10],['corner_tr',10,-10],['corner_bl',-10,10],['corner_br',10,10]])mapAddWall(site,name,x,z,'h',false,true);}
+function siteEntry(site,n,x,z,h,w=0,d=0){const p=mapPos(site,x,z),e={n,x:p[0],z:p[1],h,site};MAP.decor.push(e);if(w&&d)mapBlock(...p,site.rot%2?d:w,site.rot%2?w:d);return e;}
+function newSite(kind,x,z,rot=RI(0,3)){const r={small:5,large:8,lumber:6,mine:6,fort:12,ruin:8}[kind],site={kind,x:Math.floor(x)+.5,z:Math.floor(z)+.5,rot,r,slots:[],skeletons:[]};MAP.sites.push(site);for(let y=Math.max(1,(site.z-r)|0);y<Math.min(MH-1,site.z+r+1);y++)for(let x=Math.max(1,(site.x-r)|0);x<Math.min(MW-1,site.x+r+1);x++)MAP.reserved[y*MW+x]=1;for(const a of SITE_LAYOUT[kind])siteEntry(site,...a);
+ if(kind==='small')for(const [n,x,z,h] of [['g_crates',-3,1,1.2],['g_barrel',3,0,1.1],['g_bones',2,3,.5]])if(Math.random()<.8)siteEntry(site,n,x,z,h);
+ if(kind==='large'&&Math.random()<.5)siteEntry(site,'g_tent',-3,-5,2.5,2,1);
+ if(kind==='fort'){planFort(site);for(const [x,z] of [[-9,-9],[9,-9],[-9,9],[9,9]])siteEntry(site,'gwatch',x,z,5,1,1);MAP.fort=site;}
+ if(kind==='ruin'){ruins.push([site.x-.5,site.z-.5]);for(const x of [-6,-3,3,6]){if(Math.random()<.8)siteEntry(site,PICK(['rwall_h','rwall_h2','rwall_h_low']),x,-6,1.5,2,1);if(Math.random()<.5)siteEntry(site,'rwall_h_low',x,6,1,0,0);}for(const z of [-4,-1,3])for(const x of [-6,6])if(Math.random()<.7)siteEntry(site,PICK(['rwall_v','rwall_v_low']),x,z,2,1,1);siteEntry(site,'rwall_corner',-6,-6,2);}
+ else{site.campId=camps.length;camps.push([site.x-.5,site.z-.5]);if(['small','large'].includes(kind))fires.push(mapPos(site,0,kind==='small'?1:2));}
+ return site;}
+function planWild(set,trees,rocks){MAP.sites=[];MAP.regions=[];MAP.walls=[];MAP.decor=[];MAP.roads=[];MAP.exits=[];MAP.fort=null;MAP.bounds=null;MAP.showBounds=false;MAP.ruinNight=false;MAP.reserved=new Uint8Array(MW*MH);MAP.zone=new Uint8Array(MW*MH);MAP.roadMask=new Uint8Array(MW*MH);
+ const seeds=shuffleArr(Array.from({length:16},(_,i)=>[i%4,(i/4)|0])).slice(0,RI(12,16));seeds.forEach(([x,z],i)=>MAP.regions.push({x:(x+.5)*MW/4+R(-9,9),z:(z+.5)*MH/4+R(-9,9),type:['forest','grass','rock','ruin'][i%4]}));
+ for(let z=0;z<MH;z++)for(let x=0;x<MW;x++){const X=x+Math.sin(z*.11)*5,Z=z+Math.sin(x*.13)*5;let best=Infinity,id=0;MAP.regions.forEach((r,i)=>{const d=(X-r.x)**2+(Z-r.z)**2;if(d<best){best=d;id=i;}});MAP.zone[z*MW+x]=id;const type=MAP.regions[id].type;set(x,z,type==='forest'?MOSS:type==='rock'?ROCKY:type==='ruin'&&Math.random()<.55?ROCKY:GRASS);}
+ newSite('fort',MW/2,MH/2,RI(0,3));
+ const place=(kind,min,max,count)=>{const rad={small:5,large:8,lumber:6,mine:6,ruin:8}[kind];for(let j=0;j<count;j++){let p=null;for(let k=0;k<2500;k++){const a=R(0,Math.PI*2),r=R(min,max)*MW/2,x=MW/2+Math.cos(a)*r,z=MH/2+Math.sin(a)*r;if(x<rad+4||z<rad+4||x>MW-rad-5||z>MH-rad-5||MAP.sites.some(s=>Math.hypot(s.x-x,s.z-z)<s.r+rad+3))continue;p=[x,z];break;}if(p)newSite(kind,...p);}};
+ for(let id=0;id<MAP.regions.length;id++)if(MAP.regions[id].type==='ruin'){const r=MAP.regions[id],want=RI(1,2);for(let j=0;j<want;j++){let p=null;for(let t=0;t<1800;t++){const x=RI(11,MW-12),z=RI(11,MH-12);if(MAP.zone[z*MW+x]!==id||MAP.sites.some(s=>Math.hypot(s.x-x,s.z-z)<s.r+10))continue;p=[x,z];break;}if(p)newSite('ruin',...p);}}
+ place('large',.38,.64,RI(3,4));place('lumber',.36,.68,RI(1,2));place('mine',.36,.68,RI(1,2));place('small',.72,.96,RI(6,8));
+ const side=RI(0,3),along=RI(15,MW-16);MAP.spawn=side===0?[4.5,along+.5]:side===1?[MW-4.5,along+.5]:side===2?[along+.5,4.5]:[along+.5,MH-4.5];for(let i=0;i<120&&MAP.sites.some(s=>Math.hypot(s.x-MAP.spawn[0],s.z-MAP.spawn[1])<s.r+4);i++){const v=RI(10,MW-11)+.5;MAP.spawn=side===0?[4.5,v]:side===1?[MW-4.5,v]:side===2?[v,4.5]:[v,MH-4.5];}const corners=shuffleArr([[8.5,8.5],[MW-9.5,8.5],[8.5,MH-9.5],[MW-9.5,MH-9.5]]);MAP.exits=corners.slice(0,3).map(p=>{for(let i=0;i<150;i++){const x=p[0]<MW/2?R(5,20):R(MW-20,MW-5),z=p[1]<MH/2?R(5,20):R(MH-20,MH-5);if(!MAP.sites.some(s=>Math.hypot(s.x-x,s.z-z)<s.r+4))return [Math.floor(x)+.5,Math.floor(z)+.5];}return p;});
+ for(const p of [MAP.spawn,...MAP.exits])for(const n of mapCells(...p,7,7))MAP.reserved[n]=1;
+ // 池塘避开模板；道路寻路也把水当作硬障碍。
+ for(let p=0;p<7;p++){const x=RI(10,MW-11),z=RI(10,MH-11),r=R(2,4);for(let y=z-4;y<=z+4;y++)for(let i=x-4;i<=x+4;i++){const n=y*MW+i;if(!MAP.reserved[n]&&Math.hypot(i-x,y-z)<r){set(i,y,WATER);solid[n]=1;}}}
+ MAP.hard=solid.slice();
+ for(let z=2;z<MH-2;z++)for(let x=2;x<MW-2;x++){const n=z*MW+x,type=MAP.regions[MAP.zone[n]].type;if(MAP.reserved[n]||solid[n])continue;const td={forest:.085,grass:.007,rock:.008,ruin:.014}[type],rd={forest:.003,grass:.002,rock:.028,ruin:.008}[type];if(Math.random()<td){trees.push([x,z,Math.random()<.5]);solid[n]=1;}else if(Math.random()<rd){rocks.push([x,z,R(.6,1.1)]);solid[n]=1;}}
+ for(const site of MAP.sites)if(site.kind==='mine')for(let x=-4;x<=4;x+=2){const p=mapPos(site,x,-5);rocks.push([p[0]|0,p[1]|0,1.1]);solid[(p[1]|0)*MW+(p[0]|0)]=MAP.hard[(p[1]|0)*MW+(p[0]|0)]=1;}
+ planRoads(trees,rocks);[EX.x,EX.z]=MAP.exits[0];}
+function roadFits(x,z){return x>1&&z>1&&x<MW-3&&z<MH-3&&[0,1,MW,MW+1].every(d=>!MAP.hard[z*MW+x+d]);}
+function roadAnchor(p){const x=p[0]|0,z=p[1]|0;for(let r=0;r<8;r++)for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++)if(roadFits(x+dx,z+dy))return [x+dx,z+dy];return [x,z];}
+function planRoads(trees,rocks){const nodes=[MAP.spawn,...MAP.exits,...MAP.sites.map(s=>mapPos(s,0,s.kind==='fort'?12:s.r-1))].map(roadAnchor),done=new Set([0]),N=MW*MH;while(done.size<nodes.length){const prev=new Int32Array(N).fill(-1),q=new Int32Array(N);let h=0,t=0;for(const i of done){const [x,z]=nodes[i],n=z*MW+x;prev[n]=n;q[t++]=n;}let end=-1,target=-1;const goals=new Map(nodes.map(([x,z],i)=>[z*MW+x,i]).filter(([,i])=>!done.has(i)));while(h<t&&end<0){const n=q[h++];if(goals.has(n)){end=n;target=goals.get(n);break;}const x=n%MW,z=n/MW|0;for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){const a=x+dx,b=z+dz,k=b*MW+a;if(roadFits(a,b)&&prev[k]<0){prev[k]=n;q[t++]=k;}}}if(end<0)break;done.add(target);const path=[];for(let n=end;;n=prev[n]){path.push([n%MW+.5,(n/MW|0)+.5]);if(prev[n]===n)break;}path.reverse();MAP.roads.push(path);for(const [x,z] of path)for(const n of mapCells(x+.5,z+.5,2,2)){MAP.roadMask[n]=1;tile[n]=DIRT;solid[n]=0;}}
+ // 模板入口至中心保留两格主通道；军营闭门仍保留碰撞，破坏后打开。
+ for(const s of MAP.sites)for(let i=0;i<=s.r;i++){const p=mapPos(s,0,i);for(const n of mapCells(p[0]+.5,p[1]+.5,2,2)){if(!MAP.hard[n]){MAP.roadMask[n]=1;tile[n]=DIRT;solid[n]=0;}}}
+ for(let i=trees.length-1;i>=0;i--)if(MAP.roadMask[trees[i][1]*MW+trees[i][0]])trees.splice(i,1);for(let i=rocks.length-1;i>=0;i--)if(MAP.roadMask[rocks[i][1]*MW+rocks[i][0]])rocks.splice(i,1);}
+function mapProp(n,x,z,h,y=0,width=null){const f=PROP[n]?.[0];if(!f)return null;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:f.t,color:'#c4ccd8',transparent:true,alphaTest:.1}));s.center.set(.5,0);s.scale.set(width??h*f.w/f.h,h,1);s.position.set(x,y,z);world.add(s);if(h>1.5)OCC.push({s,x,z,w:s.scale.x,h,o:1});return s;}
+function renderSites(){for(const e of MAP.decor)e.s=mapProp(e.n,e.x,e.z,e.h);for(const w of MAP.walls){const width=w.gate?(w.vertical?1.25:4.15):w.corner?2.05:w.vertical?1.2:2.18,h=w.gate?(w.vertical?3.6:2.25):w.corner?2.6:w.vertical?3.15:1.68;w.s=mapProp(w.name,w.x,w.z,h,0,width);}
+ for(const s of MAP.sites)if(s.kind==='ruin'){for(let z=-3;z<=3;z+=2)for(let x=-3;x<=3;x+=2){const n=Math.random()<.15?'r_rune':'r_tile',f=PROP[n][0],p=mapPos(s,x,z),m=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.MeshBasicMaterial({map:f.t,transparent:true,depthWrite:false,color:'#c4ccd8'}));m.rotation.x=-Math.PI/2;m.rotation.z=-s.rot*Math.PI/2;m.position.set(p[0],.035,p[1]);world.add(m);}}
+}
+function breakMapWalls(x,z,r,o={}){if(MODE!=='wild'||o.stage!==3)return;let changed=false;for(const w of MAP.walls){if(w.broken||Math.hypot(w.x-x,w.z-z)>r+(w.gate?1.6:1))continue;w.broken=true;const n=w.gate?(w.vertical?'gate_v_open':'gate_h_open'):(w.vertical?'wall_v_broken':'wall_h_broken');w.s.material.map=PROP[n][0].t;treeDust(w.x,w.z);changed=true;}
+ if(changed){const touched=new Set(MAP.walls.flatMap(w=>w.cells));for(const n of touched)solid[n]=MAP.hard[n]=0;for(const w of MAP.walls)if(!w.broken)for(const n of w.cells)solid[n]=MAP.hard[n]=1;flowT=0;}}
+function toggleSiteBounds(){MAP.showBounds=!MAP.showBounds;if(!MAP.bounds){MAP.bounds=new THREE.Group();for(const s of MAP.sites){const pts=[[-s.r,-s.r],[s.r,-s.r],[s.r,s.r],[-s.r,s.r],[-s.r,-s.r]].map(([x,z])=>new THREE.Vector3(s.x+x,.12,s.z+z)),m=new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineBasicMaterial({color:s.kind==='fort'?'#ff7070':s.kind==='ruin'?'#9fdfff':'#ffd56c'}));MAP.bounds.add(m);}world.add(MAP.bounds);}MAP.bounds.visible=MAP.showBounds;}
+/* ===== [地图结构] 结束 ===== */
+
+/* ============ 荒野地图：区域与据点生成 ============ */
 let MODE='camp',MW=36,MH=36;const WILD_N=144,CAMP_N=36,GRASS=0,DIRT=1,WATER=2,ROCKY=3,MOSS=4,GT=16;
 let WMASK,OCC=[],FIREA=[],WATERM=null,PORTAL=null;let tile,solid,world,groundTex,groundCtx;const camps=[],fires=[],ruins=[];
 function buildWorld(){
@@ -217,20 +273,7 @@ function buildWorld(){
   const set=(x,y,v)=>{if(x>=0&&y>=0&&x<MW&&y<MH)tile[y*MW+x]=v;};
   const trees=[],rocks=[],pillars=[],walls=[],arches=[];STN.length=0;
   if(MODE==='camp'){campLayout(set,trees,rocks);}else{
-  // 泥土小路：几条随机蜿蜒的路
-  for(let p=0;p<8;p++){let x=RI(5,MW-5),y=RI(5,MH-5),a=R(0,6.28);for(let i=0;i<120;i++){a+=R(-.35,.35);x+=Math.cos(a);y+=Math.sin(a);if(x<2||y<2||x>MW-3||y>MH-3)break;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)set(Math.round(x)+dx,Math.round(y)+dy,DIRT);}}
-  // 池塘
-  for(let p=0;p<9;p++){const cx=RI(12,MW-12),cy=RI(12,MH-12),r=R(2.5,4.5);if(Math.hypot(cx-MW/2,cy-MH/2)<12)continue;for(let y=cy-6;y<=cy+6;y++)for(let x=cx-6;x<=cx+6;x++){const d=Math.hypot(x-cx,(y-cy)*1.2);if(d<r){set(x,y,WATER);solid[y*MW+x]=1;}else if(d<r+1.2&&tile[y*MW+x]===GRASS)set(x,y,ROCKY);}}
-  // 树丛
-  for(let c=0;c<36;c++){const cx=RI(4,MW-5),cy=RI(4,MH-5);if(Math.hypot(cx-MW/2,cy-MH/2)<10)continue;for(let i=0;i<RI(6,14);i++){const x=cx+RI(-5,5),y=cy+RI(-5,5);if(x>1&&y>1&&x<MW-2&&y<MH-2&&tile[y*MW+x]===GRASS&&!solid[y*MW+x]){trees.push([x,y,Math.random()<.55]);solid[y*MW+x]=1;}}for(let y=cy-6;y<=cy+6;y++)for(let x=cx-6;x<=cx+6;x++)if(x>0&&y>0&&x<MW&&y<MH&&tile[y*MW+x]===GRASS&&Math.hypot(x-cx,y-cy)<R(4,6.5))tile[y*MW+x]=MOSS;}
-  for(let i=0;i<135;i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(tile[y*MW+x]!==WATER&&!solid[y*MW+x]&&Math.hypot(x-MW/2,y-MH/2)>6){trees.push([x,y,Math.random()<.5]);solid[y*MW+x]=1;}}
-  // 岩石
-  for(let i=0;i<100;i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(!solid[y*MW+x]&&tile[y*MW+x]!==WATER&&Math.hypot(x-MW/2,y-MH/2)>5){rocks.push([x,y,R(.5,1.1)]);solid[y*MW+x]=1;}}
-  // 精灵遗迹：一圈断石柱 + 残墙
-  const POI=[],farOK=(x,y,d)=>POI.every(([a,b])=>Math.hypot(a-x,b-y)>=d);for(let r=0,tr=0;r<7&&tr<300;tr++){const cx=RI(14,MW-14),cy=RI(14,MH-14);if(Math.hypot(cx-MW/2,cy-MH/2)<16||!farOK(cx,cy,20))continue;r++;POI.push([cx,cy]);ruins.push([cx,cy]);for(let k=0;k<8;k++){if(Math.random()<.25)continue;const a=k/8*6.283,x=Math.round(cx+Math.cos(a)*5),y=Math.round(cy+Math.sin(a)*5);if(!solid[y*MW+x]){pillars.push([x,y,R(1.2,3.2)]);solid[y*MW+x]=1;}}
-    for(let k=-3;k<=3;k++){const x=cx+k,y=cy+7;if(Math.abs(k)>1&&!solid[y*MW+x]){walls.push([x,y,R(.6,1.4)]);solid[y*MW+x]=1;}}arches.push([cx,cy+7]);solid[(cy+7)*MW+cx-1]=solid[(cy+7)*MW+cx+1]=1;for(let y=cy-2;y<=cy+2;y++)for(let x=cx-2;x<=cx+2;x++)if(!solid[y*MW+x])set(x,y,ROCKY);}
-  // 哥布林营地：兽皮帐篷 + 瞭望塔 + 篝火
-  for(let c=0,tr=0;c<9&&tr<400;tr++){const cx=RI(12,MW-12),cy=RI(12,MH-12);if(Math.hypot(cx-MW/2,cy-MH/2)<20||!farOK(cx,cy,18))continue;c++;POI.push([cx,cy]);camps.push([cx,cy]);for(let y=cy-4;y<=cy+4;y++)for(let x=cx-4;x<=cx+4;x++)if(!solid[y*MW+x]&&tile[y*MW+x]!==WATER)set(x,y,DIRT);fires.push([cx+.5,cy+.5]);}
+  planWild(set,trees,rocks);
   }
   // 地面贴图
   const TN=['grass','dirt',null,'gravel','moss'];WMASK=new Uint8Array(MW*GT*MH*GT);
@@ -259,9 +302,9 @@ function buildWorld(){
     if(pine){const t=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,.8,5),trunkM);t.position.set(X,.4,Z);t.castShadow=true;world.add(t);const hh=R(2.4,3.6);for(let k=0;k<3;k++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.15-k*.3,hh*.45,7),shM);c.position.set(X,.8+k*hh*.24+hh*.2,Z);c.castShadow=true;world.add(c);}leafSpr('leaf_pine',X,.5,Z,hh*.95,tn);continue;}
     const t=new THREE.Mesh(new THREE.CylinderGeometry(.15,.2,1.3,5),trunkM);t.position.set(X,.65,Z);t.castShadow=true;world.add(t);const rr=R(1,1.35),l=new THREE.Mesh(new THREE.IcosahedronGeometry(rr,0),shM);l.position.set(X,1.95,Z);l.castShadow=true;world.add(l);leafSpr('leaf_round',X,1.0,Z,rr*2.4,tn);}
   // 灌木、树桩、倒木（装饰，不挡路）；遗迹旁的枯树
-  for(let i=0;i<(MODE==='camp'?14:200);i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(solid[y*MW+x]||!(tile[y*MW+x]===GRASS||tile[y*MW+x]===MOSS))continue;const X=x+R(.2,.8),Z=y+R(.2,.8);
+  for(let i=0;i<(MODE==='camp'?14:200);i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(MODE==='wild'&&(MAP.roadMask[y*MW+x]||MAP.reserved[y*MW+x]))continue;if(solid[y*MW+x]||!(tile[y*MW+x]===GRASS||tile[y*MW+x]===MOSS))continue;const X=x+R(.2,.8),Z=y+R(.2,.8);
     if(!PROP){leafSpr('leaf_bush',X,0,Z,R(.9,1.3),'#b0bccc');continue;}const r=Math.random(),n=r<.7?'bush':r<.85?'stump':'log';treeSpr(n,X,Z,{bush:R(.8,1.1),stump:.7,log:.75}[n],'#b0bccc');}
-  if(PROP)for(const [cx,cy] of ruins)for(let k=0;k<2;k++){const x=cx+RI(-7,7),y=cy+RI(-7,7);if(x>1&&y>1&&x<MW-2&&y<MH-2&&!solid[y*MW+x]&&tile[y*MW+x]!==WATER){solid[y*MW+x]=1;treeSpr('tree_dead',x+.5,y+.5,R(3.6,4.4),'#b8c0cc');caster(new THREE.CylinderGeometry(.2,.3,3,5),x+.5,1.5,y+.5);}}
+  if(MODE!=='wild'&&PROP)for(const [cx,cy] of ruins)for(let k=0;k<2;k++){const x=cx+RI(-7,7),y=cy+RI(-7,7);if(x>1&&y>1&&x<MW-2&&y<MH-2&&!solid[y*MW+x]&&tile[y*MW+x]!==WATER){solid[y*MW+x]=1;treeSpr('tree_dead',x+.5,y+.5,R(3.6,4.4),'#b8c0cc');caster(new THREE.CylinderGeometry(.2,.3,3,5),x+.5,1.5,y+.5);}}
   // 岩石、石柱、残墙、营地：有像素素材就用贴片，原几何体只投影子
   const rockM=LAM({color:'#7a786e',flatShading:true}),stM=LAM({map:imgTex('stone',true)||stoneTex()}),mossM=LAM({color:'#5a7a44'});
   const hideM=LAM({map:imgTex('hide',true)||hideTex(),flatShading:true}),woodM=LAM({map:imgTex('wood',true)||woodTex()}),flagM=LAM({color:'#8a2020',side:THREE.DoubleSide});
@@ -273,42 +316,22 @@ function buildWorld(){
     const m=new THREE.Mesh(new THREE.CylinderGeometry(.38,.45,h,6),stM);m.position.set(X,h/2,Z);m.castShadow=m.receiveShadow=true;world.add(m);const cap=new THREE.Mesh(new THREE.BoxGeometry(1,.22,1),stM);cap.position.set(X,h+.1,Z);cap.rotation.z=R(-.25,.25);cap.castShadow=true;world.add(cap);}
   if(SP2){for(let i=0;i<walls.length;i+=2){const [x,y]=walls[i];SP2('wall',x+(walls[i+1]&&walls[i+1][1]===y?1:.5),y+.5,1.4);caster(new THREE.BoxGeometry(1.6,1.3,.6),x+1,.65,y+.5);}
     for(const [x,y] of arches){SP2('arch',x+.5,y+.5,4.2);caster(new THREE.BoxGeometry(.7,4,.6),x-.5,2,y+.5);caster(new THREE.BoxGeometry(.7,4,.6),x+1.5,2,y+.5);}
-    for(const [cx,cy] of ruins){const n=PICK(['statue','stele','well']),x=cx,y=cy-3;if(!solid[y*MW+x]){solid[y*MW+x]=1;SP2(n,x+.5,y+.5,{statue:3.2,stele:2.3,well:3}[n]);caster(new THREE.BoxGeometry(1,2.4,1),x+.5,1.2,y+.5);}}}
+    for(const [cx,cy] of (MODE==='wild'?[]:ruins)){const n=PICK(['statue','stele','well']),x=cx,y=cy-3;if(!solid[y*MW+x]){solid[y*MW+x]=1;SP2(n,x+.5,y+.5,{statue:3.2,stele:2.3,well:3}[n]);caster(new THREE.BoxGeometry(1,2.4,1),x+.5,1.2,y+.5);}}}
   else for(const [x,y,h] of walls){const m=new THREE.Mesh(new THREE.BoxGeometry(1,h,.8),stM);m.position.set(x+.5,h/2,y+.5);m.castShadow=m.receiveShadow=true;world.add(m);}
-  // 营地
-  const freeT=(x,y)=>x>1&&y>1&&x<MW-2&&y<MH-2&&!solid[y*MW+x]&&tile[y*MW+x]!==WATER;
-  for(const [cx,cy] of camps){
-    for(let i=0;i<RI(2,3);i++){const a=R(0,6.28),x=Math.round(cx+Math.cos(a)*3),y=Math.round(cy+Math.sin(a)*3);if(solid[y*MW+x])continue;solid[y*MW+x]=1;
-      if(SP2){const big=i===0;SP2(big?'tent_big':'tent',x+.5,y+.5,big?3.6:2.8);caster(new THREE.ConeGeometry(1.2,2.4,6),x+.5,1.2,y+.5);continue;}
-      const t=new THREE.Mesh(new THREE.ConeGeometry(1.2,1.9,6),hideM);t.position.set(x+.5,.95,y+.5);t.castShadow=t.receiveShadow=true;world.add(t);}
-    const tx=cx-3,ty=cy-3;if(!solid[ty*MW+tx]){solid[ty*MW+tx]=1;
-      if(SP2){SP2('tower',tx+.5,ty+.5,6);caster(new THREE.BoxGeometry(1.2,6,1.2),tx+.5,3,ty+.5);}
-      else{for(const [dx,dz] of [[-.35,-.35],[.35,-.35],[-.35,.35],[.35,.35]]){const l=new THREE.Mesh(new THREE.BoxGeometry(.12,3,.12),woodM);l.position.set(tx+.5+dx,1.5,ty+.5+dz);l.castShadow=true;world.add(l);}
-      const pl=new THREE.Mesh(new THREE.BoxGeometry(1.3,.15,1.3),woodM);pl.position.set(tx+.5,3,ty+.5);pl.castShadow=true;world.add(pl);const f=new THREE.Mesh(new THREE.PlaneGeometry(.6,.4),flagM);f.position.set(tx+.9,3.7,ty+.5);world.add(f);}}
-    if(SP2){
-      const fy=cy+5;for(let k=-2;k<=1;k+=3){const fx=cx+k;if(freeT(fx,fy)&&freeT(fx+1,fy)){solid[fy*MW+fx]=solid[fy*MW+fx+1]=1;SP2('fence',fx+1,fy+.5,1.5);caster(new THREE.BoxGeometry(2,1.4,.3),fx+1,.7,fy+.5);}}
-      for(const [n,h,sol] of [['totem',2.8,1],['rack',1.8,1],['crates',1.6,1],['bones',.6,0]]){for(let t=0;t<8;t++){const a=R(0,6.28),x=Math.round(cx+Math.cos(a)*R(2,4.5)),y=Math.round(cy+Math.sin(a)*R(2,4.5));if(!freeT(x,y))continue;if(sol)solid[y*MW+x]=1;SP2(n,x+.5,y+.5,h);if(sol)caster(new THREE.BoxGeometry(.9,h*.9,.9),x+.5,h*.45,y+.5);break;}}
-      FIREA.push(SP2('fire',cx+.5,cy+.5,1.3,{noOcc:1,tint:'#ffffff'}));}
-    else{const ring=new THREE.Mesh(new THREE.TorusGeometry(.45,.12,4,8),rockM);ring.rotation.x=-Math.PI/2;ring.position.set(cx+.5,.08,cy+.5);world.add(ring);}
-    solid[cy*MW+cx]=1;
-  }
+  if(MODE==='wild')renderSites();
   // 水面动画 + 水边装饰
   WATERM=null;if(PROP){const W=MW*GT,H=MH*GT,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),id=g.createImageData(W,H);for(let i=0;i<W*H;i++){const v=WMASK[i]?255:0;id.data[i*4]=id.data[i*4+1]=id.data[i*4+2]=v;id.data[i*4+3]=255;}g.putImageData(id,0,0);
     const am=new THREE.CanvasTexture(c);am.magFilter=am.minFilter=THREE.NearestFilter;am.generateMipmaps=false;
     for(const t of PROP.water)t.t.repeat.set(MW/4,MH/4);
     WATERM=new THREE.MeshLambertMaterial({map:PROP.water[0].t,alphaMap:am,transparent:true,depthWrite:false});const wm=new THREE.Mesh(new THREE.PlaneGeometry(MW,MH),WATERM);wm.rotation.x=-Math.PI/2;wm.position.set(MW/2,.02,MH/2);wm.receiveShadow=true;world.add(wm);
     for(let y=2;y<MH-2;y++)for(let x=2;x<MW-2;x++){const t=tile[y*MW+x];
-      if(t===ROCKY&&!solid[y*MW+x]&&Math.random()<.18)SP2(PICK(['reeds','reeds','wrock']),x+R(.2,.8),y+R(.2,.8),R(.8,1.2),{noOcc:1});
+      if(t===ROCKY&&!solid[y*MW+x]&&(MODE!=='wild'||!MAP.reserved[y*MW+x]&&!MAP.roadMask[y*MW+x])&&Math.random()<.08)SP2(PICK(['reeds','reeds','wrock']),x+R(.2,.8),y+R(.2,.8),R(.8,1.2),{noOcc:1});
       else if(t===WATER&&Math.random()<.07)SP2('lily',x+.5,y+.5,.55,{noOcc:1});
       else if(t===MOSS&&!solid[y*MW+x]&&Math.random()<.025)SP2('mush',x+R(.2,.8),y+R(.2,.8),.55,{noOcc:1});}}
   // 宝箱：营地 2–3 个，遗迹中心 1 个大的
   CH.length=0;const chM=LAM({map:imgTex('wood',true)||woodTex()}),goldM=LAM({color:'#e0b040'});
   const addChest=(x,y,big)=>{if(solid[y*MW+x]||tile[y*MW+x]===WATER)return;if(PROP){const k=big?1.25:.9,fr=PROP.chest[0];const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fr.t,alphaTest:.1,color:big?'#ffe8a8':'#d0d4dc'}));sp.center.set(.5,0);sp.scale.set(k*fr.w/fr.h,k,1);sp.position.set(x+.5,0,y+.5);world.add(sp);const cs=new THREE.Mesh(new THREE.BoxGeometry(.8*k,.6*k,.5*k),new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));cs.position.set(x+.5,.3*k,y+.5);cs.castShadow=true;world.add(cs);CH.push({x:x+.5,z:y+.5,big,spr:sp,k,p:0,open:false});return;}const g=new THREE.Group(),k=big?1.3:1;const b=new THREE.Mesh(new THREE.BoxGeometry(.8*k,.5*k,.55*k),chM);b.position.y=.25*k;const lid=new THREE.Mesh(new THREE.BoxGeometry(.84*k,.18*k,.6*k),big?goldM:chM);lid.position.y=.56*k;const band=new THREE.Mesh(new THREE.BoxGeometry(.12*k,.52*k,.58*k),goldM);band.position.y=.26*k;for(const m of [b,lid,band]){m.castShadow=true;g.add(m);}g.position.set(x+.5,0,y+.5);world.add(g);CH.push({x:x+.5,z:y+.5,big,g,lid,p:0,open:false});};
-  for(const [cx,cy] of camps)for(let i=0;i<RI(2,3);i++){const a=R(0,6.28);addChest(Math.round(cx+Math.cos(a)*1.8),Math.round(cy+Math.sin(a)*1.8),false);}
-  for(const [cx,cy] of ruins)addChest(cx,cy,true);
-  if(MODE==='wild')for(let i=0;i<13;i++){const x=RI(6,MW-7),y=RI(6,MH-7);if(Math.hypot(x-MW/2,y-MH/2)>12)addChest(x,y,false);}
-  // 撤离点：离出生点较远的一处空地，蓝色光柱
-  for(let t=0;t<200;t++){const x=RI(8,MW-9),y=RI(8,MH-9);if(Math.hypot(x-MW/2,y-MH/2)<45)continue;let ok=true;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++)if(solid[(y+dy)*MW+x+dx]||tile[(y+dy)*MW+x+dx]===WATER)ok=false;if(!ok)continue;EX.x=x+.5;EX.z=y+.5;break;}
+  if(MODE==='wild'){[EX.x,EX.z]=MAP.exits[0];}
   const beam=new THREE.Mesh(new THREE.CylinderGeometry(1.6,1.6,14,16,1,true),new THREE.MeshBasicMaterial({color:'#50c0ff',transparent:true,opacity:.28,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}));beam.position.set(EX.x,7,EX.z);world.add(beam);
   const ringM=new THREE.Mesh(new THREE.RingGeometry(1.5,1.8,24),new THREE.MeshBasicMaterial({color:'#80d8ff',transparent:true,opacity:.8,side:THREE.DoubleSide}));ringM.rotation.x=-Math.PI/2;ringM.position.set(EX.x,.04,EX.z);EX.beam=beam;PORTAL=null;if(PROP){PORTAL=new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({map:PROP.portal[0].t,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));PORTAL.rotation.x=-Math.PI/2;PORTAL.position.set(EX.x,.05,EX.z);world.add(PORTAL);}else world.add(ringM);
   if(MODE==='camp'){beam.visible=false;EX.x=EX.z=-99;if(PORTAL)PORTAL.position.set(CAMP_PORTAL[0],.05,CAMP_PORTAL[1]);buildStations(SP2);}
@@ -991,7 +1014,7 @@ function reset(){
   const mhp=Math.round(100*(1+.1*META.lv.hp)),mmp=100*(1+.1*META.lv.mp);P={slots:newSlots(),g:{dmg:0,ms:0,mhpMul:0},chSlot:0,x:MW/2,z:MH/2,r:.3,hp:mhp,mhp,bag:0,copper:0,pot:1+META.lv.pot,ex:0,mp:mmp,mmp,sp:0,ch:-1,aim:0,cd:0,inv:0,walk:0,kills:0,dt:0,dcd:0,dvx:0,dvz:0,hurtT:0,castT:0,anT:0,a:actor(1)};
   BAG_SYS.onReset();
   S={t:0,spawnT:0,wave:1,shake:0,msgT:0,T:600,tod0:MODE==='wild'?departure.tod0:4,weather:MODE==='wild'?departure.weather:'clear'};departure=null;
-  if(MODE==='wild'){populate();initRun();}else clearRun();
+  if(MODE==='wild'){[P.x,P.z]=MAP.spawn;populate();initRun();}else clearRun();
 }
 function say(t){const m=$('msg');m.textContent=t;m.style.opacity=1;S.msgT=3.5;}
 /* ===== [荒野树木] 状态、受击、局部粒子与碰撞 ===== */
@@ -1020,19 +1043,32 @@ function flowDir(z){const cx=z.x|0,cy=z.z|0;if(cx<1||cy<1||cx>=MW-1||cy>=MH-1)re
 function wakeOne(z){if(z.hp<=0||z.npc)return;if(z.st!=='chase'){z.alertT=.8;z.stuckT=0;}z.wakeAt=null;z.st='chase';z.lx=P.x;z.lz=P.z;}
 function alertCamp(id,first){for(const e of Z)if(e.hp>0&&e.campId===id&&e.st!=='chase'&&e.wakeAt==null)e.wakeAt=S.t+R(.3,.8);if(first)wakeOne(first);}
 function alertZ(z,hit=false){if(z.hp<=0)return;if(z.campId!=null){alertCamp(z.campId,hit?z:null);if(!hit)return;}if(z.wakeAt==null||hit)wakeOne(z);}
-function seesPlayer(z,d){if(d>(S.weather==='mist'?8:12))return false;const steps=Math.ceil(d*3);for(let i=1;i<steps;i++)if(solidAt(z.x+(P.x-z.x)*i/steps,z.z+(P.z-z.z)*i/steps))return false;return true;}
+function seesPlayer(z,d){const base={rest:3,work:5,guard:9,patrol:7,wander:7}[z.role]||7,range=base*(isNight()?.7:1.1);if(d>range)return false;if(z.tower)return true;const steps=Math.ceil(d*3);for(let i=1;i<steps;i++)if(solidAt(z.x+(P.x-z.x)*i/steps,z.z+(P.z-z.z)*i/steps))return false;return true;}
 function isNight(){return !!TIMEWEATHER.periods[Math.floor(((S.tod0||0)+S.t/TIMEWEATHER.secondsPerPeriod)%6)].night;}
-function mobileGroup(kind,night=false){const p=freeNear(R(4,MW-4),R(4,MH-4),3);if(!p)return;const route=[p];for(let i=0;i<3;i++){const q=freeNear(R(4,MW-4),R(4,MH-4),5);if(q)route.push(q);}const n=kind==='patrol'?RI(3,5):RI(1,2);for(let i=0;i<n;i++){const q=freeNear(...p,2);if(q)mkGob(pickK(.3),...q,{patrol:route,mobile:kind,night});}}
+function mobileGroup(kind,night=false){let route=null,p;if(kind==='patrol'&&MAP.roads.length){const path=PICK(MAP.roads.filter(p=>p.length>4));if(!path)return;route=[...path,...path.slice(1,-1).reverse()];p=PICK(path);}else{for(let i=0;i<40;i++){const x=R(4,MW-4),z=R(4,MH-4);if(mapDanger(x,z)<.4){p=freeNear(x,z,2);if(p)break;}}}if(!p)return;const n=kind==='patrol'?RI(3,5):RI(1,2);for(let i=0;i<n;i++){const q=freeNear(...p,1);if(q)mkGob(pickK(mapDanger(...q)),...q,{patrol:route,mobile:kind,role:kind==='patrol'?'patrol':'wander',night});}}
 function spawnHunters(){if(MODE!=='wild')return;const side=RI(0,3),v=R(3,MW-3),p=freeNear(side===0?2.6:side===1?MW-2.6:v,side===2?2.6:side===3?MH-2.6:v,1);if(!p)return;const route=[[Math.max(2,Math.min(MW-2,P.x+R(-4,4))),Math.max(2,Math.min(MH-2,P.z+R(-4,4)))]];for(let i=0,n=Math.min(10,RI(4,6)+Math.floor(Math.max(0,S.t-120)/120));i<n;i++){const q=freeNear(...p,2);if(q)mkGob(pickK(Math.min(1,S.t/600)),...q,{patrol:route,mobile:'hunter'});}say('追猎队进入荒野');}
 function recoverMonster(z,dt,vx,vz){const moving=Math.hypot(vx,vz)>.1,dist=Math.hypot(z.x-(z.lastX??z.x),z.z-(z.lastZ??z.z));z.lastX=z.x;z.lastZ=z.z;z.stuckT=moving&&dist<.015?(z.stuckT||0)+dt:Math.max(0,(z.stuckT||0)-dt*2);if(z.stuckT>1.5){const a=Math.atan2(vz,vx)+(Math.sin(S.t*3+z.ph)>0?1:-1)*Math.PI/2;moveBody(z,Math.cos(a)*z.sp*dt,Math.sin(a)*z.sp*dt);}if(z.stuckT>4){const q=freeNear(z.x,z.z,3);if(!q||Math.hypot(q[0]-z.x,q[1]-z.z)<2)return;const v=new THREE.Vector3(z.x,0,z.z).project(camera),visible=Math.abs(v.x)<1.1&&Math.abs(v.y)<1.1&&v.z<1;if(visible){treeDust(z.x,z.z);z.burrow=.45;z.burrowTo=q;}else [z.x,z.z]=q;z.stuckT=0;}}
 function noise(r){for(const z of Z){if(z.st!=='chase'&&Math.hypot(z.x-P.x,z.z-P.z)<r)alertZ(z);}}
-function mkGob(k,x,z,o={}){const t=ZT[k],hm=o.hm||1;const g={k,x,z,r:t.r,hp:t.hp*hm,mhp:t.hp*hm,sp:t.sp*R(.85,1.15),ph:R(0,7),hit:0,kb:[0,0],atk:0,atkT:0,a:actor(t.k),st:o.st||'idle',hx:x,hz:z,wT:R(0,3),wx:x,wz:z,patrol:o.patrol||null,pi:0,campId:o.campId,mobile:o.mobile,night:o.night};Z.push(g);return g;}
+function mkGob(k,x,z,o={}){const t=ZT[k],hm=o.hm||1;const g={k,x,z,r:t.r,hp:t.hp*hm,mhp:t.hp*hm,sp:t.sp*R(.85,1.15),ph:R(0,7),hit:0,kb:[0,0],atk:0,atkT:0,a:actor(t.k),st:o.st||'idle',hx:x,hz:z,wT:R(0,3),wx:x,wz:z,patrol:o.patrol||null,pi:0,campId:o.campId,mobile:o.mobile,night:o.night,facePh:R(0,7),role:o.role||(o.mobile==='patrol'?'patrol':o.mobile==='wander'?'wander':null)};Z.push(g);return g;}
 function freeNear(x,z,rad){for(let i=0;i<20;i++){const a=R(0,6.28),d=R(0,rad),X=x+Math.cos(a)*d,Zz=z+Math.sin(a)*d;if(X>2&&Zz>2&&X<MW-2&&Zz<MH-2&&!hitWall(X,Zz,.4))return [X,Zz];}return null;}
 const pickK=f=>{const r=Math.random();return r<.05+f*.12?'gob_boar':r<.25?'gob_kid':r<.4+f*.25?'gob_blade':'goblin';};
-function populate(){const C=MW/2;const df=(x,z)=>Math.min(1,Math.hypot(x-C,z-C)/(MW*.5));
-  for(const [campId,[cx,cy]] of camps.entries()){const f=df(cx,cy);for(let i=0;i<RI(10,14)+Math.round(f*6);i++){const p=freeNear(cx+.5,cy+.5,5);if(p)mkGob(pickK(f),p[0],p[1],{hm:1+f*.7,campId});}}
-  for(const [cx,cy] of ruins){const f=df(cx,cy);for(let i=0;i<RI(6,9);i++){const p=freeNear(cx+.5,cy+.5,6);if(p)mkGob(pickK(f),p[0],p[1],{hm:1+f*.7});}}
-  for(let i=0;i<12;i++)mobileGroup('patrol');for(let i=0;i<12;i++)mobileGroup('wander');if(isNight()){for(let i=0;i<6;i++)mobileGroup('patrol',true);for(let i=0;i<6;i++)mobileGroup('wander',true);}S.nightMob=isNight();}
+/* ---- 地图怪物：休息 / 干活 / 站岗 / 道路巡逻 / 游荡 ---- */
+function siteMob(site,k,x,z,role,extra={}){let p=mapPos(site,x,z);if(!extra.towerY&&hitWall(...p,.36))p=freeNear(...p,2.5);if(!p)return null;if(role==='rest'||role==='work')k=PICK(['goblin','gob_kid','gob_blade']);const g=mkGob(k,...p,{campId:site.campId,hm:1+mapDanger(site.x,site.z)*.7,role,...extra});if(extra.towerY){g.towerY=extra.towerY;g.tower=true;}return g;}
+function populateSites(){for(const s of MAP.sites){if(s.kind==='ruin')continue;const f=mapDanger(s.x,s.z),kind=()=>pickK(f);
+ if(s.kind==='small'){for(const [x,z] of shuffleArr([[-2,1],[2,1],[-1,3],[1,3],[0,0]]).slice(0,RI(3,5)))siteMob(s,kind(),x,z,'rest');}
+ else if(s.kind==='large'){const pts=[[-2,1],[2,1],[-3,3],[3,3],[-1,-2],[1,-2],[-5,0],[5,0],[-3,5],[3,5],[-1,5],[1,5]],n=RI(8,12);pts.slice(0,n).forEach(([x,z],i)=>siteMob(s,kind(),x,z,i<n/2?'rest':'guard'));}
+ else if(s.kind==='lumber'||s.kind==='mine'){for(const [x,z] of [[-1,0],[1,0],[-2,3],[2,2],[-3,-1],[3,-1]].slice(0,RI(4,6)))siteMob(s,kind(),x,z,'work');}
+ else if(s.kind==='fort'){for(const [x,z] of [[-9,-9],[9,-9],[-9,9],[9,9]])siteMob(s,'gob_archer',x,z,'guard',{towerY:3.95});for(const [x,z] of [[-1,-8],[1,-8],[-1,8],[1,8]])siteMob(s,'gob_shield',x,z,'guard');for(const [x,z] of [[-6,2],[-4,2],[4,2],[6,2],[-6,7],[-4,7],[3,-2],[5,-2]].slice(0,RI(5,8)))siteMob(s,kind(),x,z,'rest');const route=[[-7,-7],[7,-7],[7,7],[-1,7],[-1,2],[-7,2]].map(([x,z])=>mapPos(s,x,z));for(let i=0;i<RI(3,6);i++){const p=route[i%route.length];const g=mkGob(kind(),...p,{campId:s.campId,role:'patrol',patrol:route,hm:1.6});g.pi=i%route.length;}const chief=siteMob(s,'gob_chief',3,-5,'guard');if(chief)chief.elite=true;}}
+ for(let i=0;i<12;i++)mobileGroup('patrol');for(let i=0;i<12;i++)mobileGroup('wander');if(isNight()){for(let i=0;i<6;i++)mobileGroup('patrol',true);for(let i=0;i<6;i++)mobileGroup('wander',true);}S.nightMob=isNight();tickRuinSpawns();}
+function tickRuinSpawns(){const night=isNight();if(night===MAP.ruinNight)return;MAP.ruinNight=night;for(const site of MAP.sites.filter(s=>s.kind==='ruin')){if(night){site.skeletons=[];for(let i=0;i<RI(4,6);i++){const p=freeNear(site.x,site.z,4);if(p){const g=mkGob('skeleton',...p,{role:'guard',hm:1+mapDanger(...p)*.5});g.ruinNight=true;site.skeletons.push(g);}}for(const al of (window.__w?.altars||[]))if(al.ruinSite===site&&!al.used){al.guards=site.skeletons;al.cleared=false;}}
+ else{for(const g of site.skeletons){if(g.hp>0){dropActor(g.a);g.hp=0;g.dieT=3;}}site.skeletons=[];for(const al of (window.__w?.altars||[]))if(al.ruinSite===site)al.guards=[];}}}
+function towerArcherTick(z,dt){if(!z.tower)return false;z.ph+=dt*3;z.hit=Math.max(0,z.hit-dt);z.atk=Math.max(0,z.atk-dt);z.atkT=Math.max(0,z.atkT-dt);const d=Math.hypot(P.x-z.x,P.z-z.z),seen=seesPlayer(z,d);if(seen||isRaging(z)){alertZ(z);if(z.wakeAt!=null&&S.t>=z.wakeAt)wakeOne(z);if(z.st==='chase'&&d<18&&z.atk<=0){z.atk=2;z.atkT=.45;const a=Math.atan2(P.z-z.z,P.x-z.x);addEnemyProjectile({x:z.x,z:z.z,vx:Math.cos(a)*8,vz:Math.sin(a)*8,dmg:9,life:3,y:9.8,descend:8.8/Math.max(.3,d/8)});}}else if(z.st==='chase'){z.st='idle';}return true;}
+let SLEEP_TEX=null;const ROLE_UP=new THREE.Vector3();
+function drawMapRoles(){ROLE_UP.set(0,1,0).applyQuaternion(camera.quaternion);for(const z of Z){const idle=z.hp>0&&z.st==='idle',rest=idle&&z.role==='rest';if(rest)z.a.s.scale.y*=.76;if(z.tower&&z.hp>0)z.a.s.position.addScaledVector(ROLE_UP,z.towerY);
+ if(rest&&!z.sleepSpr){if(!SLEEP_TEX){const c=document.createElement('canvas');c.width=c.height=24;const g=c.getContext('2d');g.font='bold 18px monospace';g.strokeStyle='#152335';g.lineWidth=4;g.strokeText('Z',5,19);g.fillStyle='#c9def3';g.fillText('Z',5,19);SLEEP_TEX=new THREE.CanvasTexture(c);SLEEP_TEX.magFilter=SLEEP_TEX.minFilter=THREE.NearestFilter;}z.sleepSpr=new THREE.Sprite(new THREE.SpriteMaterial({map:SLEEP_TEX,transparent:true,depthWrite:false}));z.sleepSpr.scale.set(.55,.55,1);world.add(z.sleepSpr);}
+ if(z.sleepSpr){z.sleepSpr.visible=rest&&Math.hypot(z.x-P.x,z.z-P.z)<22;z.sleepSpr.position.copy(z.a.s.position).addScaledVector(ROLE_UP,z.a.s.scale.y+.35+Math.sin(S.t*2+z.facePh)*.15);z.sleepSpr.position.x+=Math.sin(S.t*1.5+z.facePh)*.18;z.sleepSpr.material.opacity=.6+Math.sin(S.t*2+z.facePh)*.25;}}}
+
+function populate(){populateSites();}
 function spawnPack(){const n=RI(4,8),a=R(0,6.283),d=R(24,30);PACK={x:P.x+Math.cos(a)*d,z:P.z+Math.sin(a)*d};for(let i=0;i<n;i++)spawn();PACK=null;}
 let PACK=null;
 function spawn(){for(let tries=0;tries<20;tries++){const a=R(0,6.283),d=R(24,32),x=PACK?PACK.x+R(-2.5,2.5):P.x+Math.cos(a)*d,z=PACK?PACK.z+R(-2.5,2.5):P.z+Math.sin(a)*d;
@@ -1084,13 +1120,13 @@ function tickStatus(z,dt){if(!z.es)return;const f=z.es.fire||0;if(f>0){z.burnT=(
   for(const k in z.es)if(z.es[k]>0)z.es[k]=Math.max(0,z.es[k]-dt*(k==='fire'?10/(1+.25*(z.fireRunes?.burnTime||0)):k==='water'?6/Math.pow(2,z.wetLong||0):6));const c=z.es.ice||0;if(c>10)z.slowT=Math.max(z.slowT||0,.2);}
 
 /* ---- 伤害结算（含元素、暴击、触发符文） ---- */
-function hurt(z,dmg,fx,fz,kb,o={}){if(z.hp<=0||z.npc)return;const frozen=z.frzT>0;if(o.runes)for(const k of ['burnSpread','chainPlus','wetLong'])z[k]=o.runes[k]||0;alertZ(z,true);if(!o.dot)AUDIO.sfx('gob_hit');let mul=1;if(o.el&&!o.noStack)mul=addStack(z,o.el,o.st||20);if(o.hand!=null){z.handHit??=[-99,-99];if(mul>1&&P.g.dualReaction&&S.t-z.handHit[1-o.hand]<3)mul*=2;z.handHit[o.hand]=S.t;}if(o.el==='fire')z.fireRunes=o.runes||{};if(o.el==='ice'){z.iceRunes=o.runes||{};z.slowMul=Math.max(.15,.5-.05*(o.runes?.iceSlow||0));}
+function hurt(z,dmg,fx,fz,kb,o={}){if(z.hp<=0||z.npc)return;if(!z.wasHit){if(z.role==='rest'&&z.st==='idle')dmg*=2;z.wasHit=true;}const frozen=z.frzT>0;if(o.runes)for(const k of ['burnSpread','chainPlus','wetLong'])z[k]=o.runes[k]||0;alertZ(z,true);if(!o.dot)AUDIO.sfx('gob_hit');let mul=1;if(o.el&&!o.noStack)mul=addStack(z,o.el,o.st||20);if(o.hand!=null){z.handHit??=[-99,-99];if(mul>1&&P.g.dualReaction&&S.t-z.handHit[1-o.hand]<3)mul*=2;z.handHit[o.hand]=S.t;}if(o.el==='fire')z.fireRunes=o.runes||{};if(o.el==='ice'){z.iceRunes=o.runes||{};z.slowMul=Math.max(.15,.5-.05*(o.runes?.iceSlow||0));}
   const crit=!o.dot&&Math.random()<.12+(P.g.crit||0)+(o.el==='thunder'?.06*(o.runes?.elemCrit||0):0),dd=dmg*dmgK()*mul*(crit?2:1)*((z.frzT>0&&P.g.shatter)?1.5:1);z.hp-=dd;z.hit=.1;if(!o.dot){z.flash=.07;z.jit=.15;}z.lastA=Math.atan2(z.z-fz,z.x-fx);
   dmgNum(z.x,z.z,dd,crit);if(!o.dot)for(let i=0;i<(crit?6:3);i++)spark(z.x,z.z,z.lastA,crit);if(!o.dot&&HSTOK!==CASTID){HSTOK=CASTID;S.hs=Math.max(S.hs||0,(BIGCAST?.08:.045)*(crit?1.5:1));}
   const d=Math.hypot(z.x-fx,z.z-fz)||1,k=(o.push??kb)*(o.el==='water'?1+.25*(o.runes?.waterPush||0):1)*(z.k==='gob_boar'?.3:1);z.kb[0]+=(z.x-fx)/d*k;z.kb[1]+=(z.z-fz)/d*k;if(o.slow)z.slowT=Math.max(z.slowT||0,o.slow);if(o.frz)z.frzT=Math.max(z.frzT||0,o.frz*(1+.2*(o.runes?.iceFreeze||0)));
   if(!o.dot&&!o.noStack&&P.g.bolt&&Math.random()<.1*P.g.bolt){const t=z;later(.05,()=>{fxSpr('thunder_bolt',t.x,0,t.z,3,.3,null,1);hurt(t,20,t.x,t.z,1,{el:'thunder',st:25,noStack:0,dot:0});});}
   if(frozen&&!o.shard&&o.runes?.iceShard)for(let k=0;k<4;k++)shoot(k*Math.PI/2,{x:z.x,z:z.z,anim:'ice_shard',rot:1,sc:1,speed:16,life:.4,dmg:8*o.runes.iceShard,el:'ice',st:10,skip:z,shard:1});if(z.hp<=0&&z.dummy)z.hp=z.mhp;if(z.hp<=0){kill(z);if(P.g.kboom&&!o.kb2){fxSpr('arcane_burst',z.x,.8,z.z,3,.25,EL[o.el||'arcane']?.c);later(.01,()=>area(z.x,z.z,1.6,12*P.g.kboom,4,{el:o.el,st:10,kb2:1}));}}}
-function area(x,z,r,dmg,kb,o){hitBells(x,z,r,o);hitTrees(x,z,r,o);for(const e of Z){if(e.hp<=0)continue;const d=Math.hypot(e.x-x,e.z-z);if(d<r+e.r)hurt(e,dmg*(d<e.r+.4?1:.65),x,z,kb,o);}}
+function area(x,z,r,dmg,kb,o){breakMapWalls(x,z,r,o);hitBells(x,z,r,o);hitTrees(x,z,r,o);for(const e of Z){if(e.hp<=0)continue;const d=Math.hypot(e.x-x,e.z-z);if(d<r+e.r)hurt(e,dmg*(d<e.r+.4?1:.65),x,z,kb,o);}}
 
 /* ---- 投射物 ---- */
 const EL_ANIM={arcane:['arcane_orb',null],fire:['fireball',null],ice:['arcane_orb','#a8e8ff'],thunder:['arcane_orb','#fff080'],water:['arcane_orb','#40e0d0']};
@@ -1284,7 +1320,7 @@ function arcaneCast(id,c,missile){const {el,m,size,dmg,ctx,a,x,z}=c;
  }
 }
 function enemyTimeScale(x,z){let scale=1;for(const q of ZONES)if(q.opts?.timeScale&&Math.hypot(q.x-x,q.z-z)<q.r)scale=Math.min(scale,q.opts.timeScale);return scale;}
-function addEnemyProjectile(o){if(!o||!FXA.arcane_orb)return null;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:FXA.arcane_orb[0],color:o.color||'#ef829f',transparent:true,depthWrite:false}));s.scale.setScalar(o.size||.8);const b={x:o.x,z:o.z,vx:o.vx||0,vz:o.vz||0,dmg:o.dmg??10,life:o.life??4,s,t:0};s.position.set(b.x,1,b.z);scene.add(s);ARCANE.shots.push(b);return b;}
+function addEnemyProjectile(o){if(!o||!FXA.arcane_orb)return null;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:FXA.arcane_orb[0],color:o.color||'#ef829f',transparent:true,depthWrite:false}));s.scale.setScalar(o.size||.8);const b={x:o.x,z:o.z,vx:o.vx||0,vz:o.vz||0,dmg:o.dmg??10,life:o.life??4,s,t:0,y:o.y??1,descend:o.descend||0};s.position.set(b.x,b.y,b.z);scene.add(s);ARCANE.shots.push(b);return b;}
 function tickArcane(dt){
  if(P.arcaneCd)for(const table of P.arcaneCd)for(const id in table)table[id]=Math.max(0,table[id]-dt);
  for(let j=ARCANE.summons.length-1;j>=0;j--){const q=ARCANE.summons[j];q.t+=dt;q.flash=Math.max(0,q.flash-dt);q.s.material.opacity=q.flash>0?.9:Math.min(.58,(q.T-q.t)*2);q.s.position.y=Math.sin(q.t*3)*.04;
@@ -1292,9 +1328,9 @@ function tickArcane(dt){
  if(q.t>=q.T){scene.remove(q.s);q.s.material.dispose();ARCANE.summons.splice(j,1);}}
  for(let j=ARCANE.effects.length-1;j>=0;j--){const q=ARCANE.effects[j];q.t+=dt;if(q.follow)q.m.position.set(P.x,1,P.z);q.m.rotation.y+=dt;q.m.material.opacity=Math.min(.25,(q.T-q.t)*.4);if(q.t>=q.T){scene.remove(q.m);q.m.geometry.dispose();q.m.material.dispose();ARCANE.effects.splice(j,1);}}
  for(let j=ARCANE.shots.length-1;j>=0;j--){const b=ARCANE.shots[j];let absorbed=false;for(const q of ZONES)if(q.opts?.siphon&&Math.hypot(q.x-b.x,q.z-b.z)<q.r){P.mp=Math.min(P.mmp,P.mp+ARCANE.siphonMana);fxSpr('arcane_burst',b.x,1,b.z,1,.2,ARCANE.color);absorbed=true;break;}
- const step=dt*enemyTimeScale(b.x,b.z);b.x+=b.vx*step;b.z+=b.vz*step;b.life-=dt;b.t+=step;b.s.position.set(b.x,1,b.z);b.s.material.map=FXA.arcane_orb[(b.t*12|0)%4];
+ const step=dt*enemyTimeScale(b.x,b.z);b.x+=b.vx*step;b.z+=b.vz*step;b.life-=dt;b.t+=step;b.y=Math.max(1,b.y-b.descend*step);b.s.position.set(b.x,b.y,b.z);b.s.material.map=FXA.arcane_orb[(b.t*12|0)%4];
  if(!absorbed&&Math.hypot(b.x-P.x,b.z-P.z)<P.r+.3){if(P.inv<=0){notePlayerHit();P.hp-=b.dmg*(S.curseUntil>S.t?1.3:1)*(1+(P.g.dmgTaken||0));P.inv=.4;P.hurtT=.2;if(P.hp<=0)over();}b.life=0;}
- if(absorbed||b.life<=0||solidAt(b.x,b.z)){scene.remove(b.s);b.s.material.dispose();ARCANE.shots.splice(j,1);}}
+ if(absorbed||b.life<=0||(b.y<1.2&&solidAt(b.x,b.z))){scene.remove(b.s);b.s.material.dispose();ARCANE.shots.splice(j,1);}}
 }
 function clearArcane(){for(const q of [...ARCANE.summons,...ARCANE.shots]){scene.remove(q.s);q.s.material.dispose();}for(const q of ARCANE.effects){scene.remove(q.m);q.m.geometry.dispose();q.m.material.dispose();}ARCANE.summons.length=ARCANE.shots.length=ARCANE.effects.length=0;}
 
@@ -1347,7 +1383,7 @@ function update(dt){
   if((flowT-=dt)<=0){flowT=.3;buildFlow();}
   if(S.nextHunt==null)S.nextHunt=120;if(S.t>=S.nextHunt){spawnHunters();S.nextHunt=S.t+R(60,90);S.wave++;}const night=isNight();if(night&&!S.nightMob){for(let i=0;i<6;i++)mobileGroup('patrol',true);for(let i=0;i<6;i++)mobileGroup('wander',true);}if(!night&&S.nightMob){for(const e of Z.filter(e=>e.night)){dropActor(e.a);}Z=Z.filter(e=>!e.night);}S.nightMob=night;}
   tickWildTrees(dt);
-  for(const z of Z){if(z.hp<=0){z.dieT+=dt;continue;}tickStatus(z,dt);if(z.hp<=0)continue;if(specialMobTick(z,dt))continue;if(z.dummy){z.x=z.hx;z.z=z.hz;if(z.hit>0){z.hit-=dt;z.bT=.2;}else if(z.bT>0)z.bT-=dt;z.atkT=0;continue;}z.ph+=dt*(z.k==='gob_kid'?10:6);if(z.hit>0)z.hit-=dt;if(z.atk>0)z.atk-=dt;if(z.atkT>0)z.atkT-=dt;
+  for(const z of Z){if(z.hp<=0){z.dieT+=dt;continue;}tickStatus(z,dt);if(z.hp<=0)continue;if(towerArcherTick(z,dt)||specialMobTick(z,dt))continue;if(z.dummy){z.x=z.hx;z.z=z.hz;if(z.hit>0){z.hit-=dt;z.bT=.2;}else if(z.bT>0)z.bT-=dt;z.atkT=0;continue;}z.ph+=dt*(z.k==='gob_kid'?10:6);if(z.hit>0)z.hit-=dt;if(z.atk>0)z.atk-=dt;if(z.atkT>0)z.atkT-=dt;
     if(z.slowT>0)z.slowT-=dt;if(z.frzT>0){z.frzT-=dt;z.kb[0]*=.85;z.kb[1]*=.85;continue;}const targetDecoy=decoyFor(z),target=targetDecoy||P;let spd=z.sp*(isRaging(z)?1.2:1)*(z.slowT>0?(z.slowMul||.5):1)*enemyTimeScale(z.x,z.z);const dx=target.x-z.x,dz=target.z-z.z,d=Math.hypot(dx,dz)||1;let vx=0,vz=0;if(z.alertT>0)z.alertT-=dt;
     if(z.burrow>0){z.burrow-=dt;if(z.burrow<=0){[z.x,z.z]=z.burrowTo;treeDust(z.x,z.z);}continue;}if(z.wakeAt!=null&&S.t>=z.wakeAt)wakeOne(z);if(isRaging(z)||(P.ex>0&&d<15))wakeOne(z);
     const seen=seesPlayer(z,Math.hypot(P.x-z.x,P.z-z.z));if(seen){if(z.st!=='chase')alertZ(z);z.lx=P.x;z.lz=P.z;z.lostT=0;}if(z.st==='chase'){for(let id=0;id<camps.length;id++){const c=camps[id];if(Math.hypot(z.x-c[0]-.5,z.z-c[1]-.5)<8)alertCamp(id);}if(!seen&&!isRaging(z)&&!(P.ex>0)&&(z.lostT=(z.lostT||0)+dt)>1){z.st='search';z.searchT=8;z.wx=z.lx??P.x;z.wz=z.lz??P.z;}}
@@ -1356,14 +1392,14 @@ function update(dt){
     else if(z.st==='search'){z.searchT-=dt;const dx=z.wx-z.x,dz=z.wz-z.z,dd=Math.hypot(dx,dz);if(dd>.4){vx=dx/dd*spd*.55;vz=dz/dd*spd*.55;}else{const q=freeNear(z.lx??z.x,z.lz??z.z,3);if(q)[z.wx,z.wz]=q;}if(z.searchT<=0)z.st='ret';}
     else if(z.st==='ret'){const hx=z.hx-z.x,hz=z.hz-z.z,hd=Math.hypot(hx,hz)||1;if(hd<1.2)z.st='idle';else{vx=hx/hd*spd*.7;vz=hz/hd*spd*.7;if(hitWall(z.x+vx*.3,z.z+vz*.3,z.r)){[vx,vz]=[-vz,vx];}}}
     else{ // 驻守闲逛 / 巡逻
-      if(z.patrol){const w=z.patrol[z.pi%z.patrol.length],wx=w[0]-z.x,wz=w[1]-z.z,wd=Math.hypot(wx,wz)||1;if(wd<1.5){z.pi++;}else{vx=wx/wd*spd*.45;vz=wz/wd*spd*.45;}}
-      else{if((z.wT-=dt)<=0){z.wT=R(2,5);const p=Math.random()<.5?[z.hx+R(-3,3),z.hz+R(-3,3)]:[z.x,z.z];z.wx=p[0];z.wz=p[1];}const wx=z.wx-z.x,wz=z.wz-z.z,wd=Math.hypot(wx,wz);if(wd>.3){vx=wx/wd*spd*.3;vz=wz/wd*spd*.3;}}
+      if(['rest','work','guard'].includes(z.role)){vx=vz=0;}else if(z.patrol){const w=z.patrol[z.pi%z.patrol.length],wx=w[0]-z.x,wz=w[1]-z.z,wd=Math.hypot(wx,wz)||1;if(wd<.45){z.pi++;}else{vx=wx/wd*spd*.45;vz=wz/wd*spd*.45;}}
+      else{if((z.wT-=dt)<=0){z.wT=R(2,5);const p=Math.random()<.5?[z.role==='wander'?z.x+R(-6,6):z.hx+R(-3,3),z.role==='wander'?z.z+R(-6,6):z.hz+R(-3,3)]:[z.x,z.z];z.wx=p[0];z.wz=p[1];}const wx=z.wx-z.x,wz=z.wz-z.z,wd=Math.hypot(wx,wz);if(wd>.3){vx=wx/wd*spd*.3;vz=wz/wd*spd*.3;}}
       if(hitWall(z.x+vx*.3,z.z+vz*.3,z.r)){z.wT=0;vx=vz=0;}}
     if(z.atkT<=0){if(z.climbT>0&&!tempNear(z.x,z.z)){z.x+=vx*dt+z.kb[0]*dt;z.z+=vz*dt+z.kb[1]*dt;z.x=Math.max(1.5,Math.min(MW-1.5,z.x));z.z=Math.max(1.5,Math.min(MH-1.5,z.z));}else moveBody(z,(vx+z.kb[0])*dt,(vz+z.kb[1])*dt);}recoverMonster(z,dt,vx,vz);z.moving=Math.hypot(vx,vz)>.05;z.kb[0]*=.85;z.kb[1]*=.85;
     if(z.st==='chase'&&d<z.r+P.r+.25&&z.atk<=0){z.atk=.9;z.atkT=.35;if(targetDecoy){targetDecoy.flash=.15;continue;}if(P.inv<=0&&P.hp>0){notePlayerHit();P.hp-=ZT[z.k].dmg*(S.curseUntil>S.t?1.3:1)*(1+(P.g&&P.g.dmgTaken||0));if(P.recall){P.recall=null;say('回城被伤害打断');}P.inv=.4;P.hurtT=.25;AUDIO.sfx('rin_hurt');say('受到攻击');if(P.hp<=0)return over();}}}
-  const L=Z.filter(z=>z.hp>0);for(let i=0;i<L.length;i++){const a=L[i];for(let j=i+1;j<L.length;j++){const b=L[j],dx=b.x-a.x,dz=b.z-a.z,rr=a.r+b.r+.25;if(Math.abs(dx)>rr||Math.abs(dz)>rr)continue;const d=Math.hypot(dx,dz);if(d<rr){const nx=d?dx/d:Math.cos(i+j),nz=d?dz/d:Math.sin(i+j),p=Math.min(.12,(rr-d)*dt*5);moveBody(a,-nx*p,-nz*p);moveBody(b,nx*p,nz*p);}}}
+  const L=Z.filter(z=>z.hp>0);for(let i=0;i<L.length;i++){const a=L[i];for(let j=i+1;j<L.length;j++){const b=L[j],dx=b.x-a.x,dz=b.z-a.z,rr=a.r+b.r+.25;if(Math.abs(dx)>rr||Math.abs(dz)>rr)continue;const d=Math.hypot(dx,dz);if(d<rr){const nx=d?dx/d:Math.cos(i+j),nz=d?dz/d:Math.sin(i+j),p=Math.min(.12,(rr-d)*dt*5);if(!a.tower)moveBody(a,-nx*p,-nz*p);if(!b.tower)moveBody(b,nx*p,nz*p);}}}
   for(const b of B){hitBells(b.x,b.z,.55,b.o);b.t+=dt;const o=b.o;if(b.returnAt&&b.t>b.returnAt){const a=Math.atan2(P.z-b.z,P.x-b.x);b.vx=Math.cos(a)*18;b.vz=Math.sin(a)*18;}if(b.pulse&&(b.pulse.t-=dt)<=0){b.pulse.t=.3;area(b.x,b.z,b.pulse.r,b.pulse.dmg,2,b.pulse.ctx);fxSpr('electric_field',b.x,.4,b.z,b.pulse.r*2,.2,EL[o.el].c);}b.s.material.map=FXA[o.anim][(b.t*14|0)%4];homeProj(b,dt);if(o.rot)b.s.material.rotation=-Math.atan2(b.vz,b.vx);
-    for(let k=0;k<3&&b.life>0;k++){b.x+=b.vx*dt/3;b.z+=b.vz*dt/3;if(solidAt(b.x,b.z)){hitTrees(b.x,b.z,.6,o);hitBells(b.x,b.z,.6,o);b.life=0;boom(b);break;}
+    for(let k=0;k<3&&b.life>0;k++){b.x+=b.vx*dt/3;b.z+=b.vz*dt/3;if(solidAt(b.x,b.z)){breakMapWalls(b.x,b.z,.6,o);hitTrees(b.x,b.z,.6,o);hitBells(b.x,b.z,.6,o);b.life=0;boom(b);break;}
       for(const z of Z){if(z.hp<=0||z.npc||b.hitSet.has(z))continue;if(Math.hypot(z.x-b.x,z.z-b.z)<z.r+.3*(o.sc/1.9)+.1){if(projHit(b,z)){b.life=0;boom(b);}break;}}}
     b.life-=dt;if(b.life<=0&&b.s.parent){if(b.t>=o.life-.01)boom(b);scene.remove(b.s,...b.tr);}b.s.position.set(b.x,1,b.z);
     b.hist.unshift([b.x,b.z]);if(b.hist.length>10)b.hist.pop();b.tr.forEach((q,i)=>{const h=b.hist[Math.min(b.hist.length-1,(i+1)*2)];q.position.set(h[0],1,h[1]);q.material.map=b.s.material.map;if(o.rot)q.material.rotation=b.s.material.rotation;});}
@@ -1408,7 +1444,8 @@ function draw(dt){
   setFrame(P.a,f,flip);P.a.s.position.set(P.x,0,P.z);P.a.sh.position.set(P.x,.02,P.z);P.a.s.material.opacity=P.inv>0&&P.dt<=0&&P.hp>0&&(S.t*20|0)%2?.35:1;
   // 哥布林
   for(const z of Z){const G=GOB[z.k];let n;if(z.hp<=0)n=z.dieT<.25?'fall':'down';else if(z.hit>0)n='hurt';else if(z.atkT>0)n=z.atkT>.18?'windup':'strike';else{const wn=Object.keys(G).filter(k=>/^walk\d$/.test(k)).length;n='walk'+((z.ph|0)%wn);}
-    if(z.dummy&&z.hit<=0&&z.bT>0)n='bounce';setFrame(z.a,G[z.bossAnim||n]||G.idle0,z.dummy?false:P.x<z.x);let fy=z.jumpH||0;if(z.fly){const f=z.fly;if(f.h>0||f.vh>0){f.vh-=20*dt;f.h=Math.max(0,f.h+f.vh*dt);z.x+=f.vx*dt;z.z+=f.vz*dt;f.vx*=.97;f.vz*=.97;f.rot+=f.vr*dt;if(f.h===0){f.vh=Math.abs(f.vh)>3?-f.vh*.35:0;f.vr*=.4;}}fy=f.h;z.a.s.material.rotation=f.rot;}if(z.jit>0)z.jit-=dt;z.a.s.position.set(z.x+(z.jit>0?R(-.06,.06):0),fy,z.z);z.a.sh.position.set(z.x,.02,z.z);z.a.sh.visible=!(z.burrow>0);if(z.flash>0){z.flash-=dt;z.a.s.material.color.setRGB(5,5,5);}else z.a.s.material.color.set(z.hit>0?'#ff9090':z.frzT>0?'#90c8ff':z.slowT>0?'#c8e4ff':'#ffffff');z.a.s.material.opacity=z.burrow>0?0:z.hp<=0?Math.max(0,1-(z.dieT-1.5)/.7):1;}
+    if(z.hp>0&&z.st==='idle'&&z.hit<=0){if(z.role==='work')n=(z.ph%3)<1.5?'windup':'strike';else if(['rest','guard'].includes(z.role))n='idle'+((S.t*.8|0)%2);}if(z.dummy&&z.hit<=0&&z.bT>0)n='bounce';setFrame(z.a,G[z.bossAnim||n]||G.idle0,z.dummy?false:z.st==='idle'&&z.role==='work'?P.x>z.x:z.st==='idle'&&z.role==='guard'?Math.sin(S.t*.4+z.facePh)<0:P.x<z.x);let fy=z.jumpH||0;if(z.fly){const f=z.fly;if(f.h>0||f.vh>0){f.vh-=20*dt;f.h=Math.max(0,f.h+f.vh*dt);z.x+=f.vx*dt;z.z+=f.vz*dt;f.vx*=.97;f.vz*=.97;f.rot+=f.vr*dt;if(f.h===0){f.vh=Math.abs(f.vh)>3?-f.vh*.35:0;f.vr*=.4;}}fy=f.h;z.a.s.material.rotation=f.rot;}if(z.jit>0)z.jit-=dt;z.a.s.position.set(z.x+(z.jit>0?R(-.06,.06):0),fy,z.z);z.a.sh.position.set(z.x,.02,z.z);z.a.sh.visible=!z.tower&&!(z.burrow>0);if(z.flash>0){z.flash-=dt;z.a.s.material.color.setRGB(5,5,5);}else z.a.s.material.color.set(z.hit>0?'#ff9090':z.frzT>0?'#90c8ff':z.slowT>0?'#c8e4ff':'#ffffff');z.a.s.material.opacity=z.burrow>0?0:z.hp<=0?Math.max(0,1-(z.dieT-1.5)/.7):1;}
+  drawMapRoles();
   // 镜头
   // 镜头只跟主角，不再随瞄准方向摆动；位置按渲染像素对齐，避免像素画面跟随时闪烁（减少头晕）
   look.set(P.x,0,P.z);const sh=0;S.shake=0;
@@ -1433,20 +1470,19 @@ const RUN_ART={wood:{prop:'chest_wood',fallback:'chest',color:'#ffffff',h:.9},ir
 const BOUNTY_POOL=[{id:'elite',n:'击杀 3 只精英',max:3,reward:45},{id:'burnt',n:'烧毁 10 棵树',max:10,reward:35},{id:'clean',n:'无伤清空一个营地',max:1,reward:50},{id:'gold',n:'打开 1 个金箱',max:1,reward:30},{id:'early',n:'6 分钟前撤离',max:1,reward:35},{id:'kills',n:'击杀 100 只怪',max:100,reward:50}];
 const RUN={exits:[],rages:[],bells:[],marks:[],warnings:[],fog:null,boss:null,merchant:null,stats:null};
 let runPanel=null,mapLarge=false,mapT=0;
-const mapStyle=document.createElement('style');mapStyle.textContent=`#minimap{position:absolute;right:12px;top:100px;width:174px;height:174px;border:2px solid #82704d;z-index:4;image-rendering:pixelated;background:#050509;cursor:pointer}#minimap.large{width:min(84vw,78vh);height:min(84vw,78vh);left:50%;top:50%;right:auto;transform:translate(-50%,-50%);z-index:10}#bounties{position:absolute;left:12px;top:106px;max-width:220px;color:#e4d8bb;text-shadow:1px 1px #000;font-size:12px;pointer-events:none;line-height:1.7}#runStatus{position:absolute;top:42px;left:50%;transform:translateX(-50%);max-width:70vw;text-align:center;color:#ffd27e;font-size:14px;text-shadow:1px 1px #000;pointer-events:none}#runPanel{position:absolute;z-index:12;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,88vw);max-height:76vh;overflow:auto;padding:14px;border:2px solid #987248;background:#15131c;box-sizing:border-box;text-align:center}#runPanel button{font:inherit;margin:6px;padding:10px;min-height:42px;color:#ffe0a0;background:#30263b;border:1px solid #8c6b45;cursor:pointer}#runPanel p{font-size:13px;line-height:1.6}@media(max-width:600px){#minimap{top:105px;right:8px;width:102px;height:102px}#bounties{top:110px;left:8px;font-size:10px;max-width:calc(100vw - 130px)}#runStatus{top:42px;max-width:95vw;font-size:11px}#msg{top:68px}#dbg{max-width:190px!important;max-height:65vh!important}#info{top:14px;font-size:10px}#bag{top:10px;right:8px;font-size:10px}#time{top:44px;font-size:18px}#timeweather{top:62px!important;font-size:9px!important}#runStatus{top:78px;max-width:95vw;font-size:10px}#msg{top:110px;font-size:12px!important}#minimap{top:154px}#bounties{top:154px}}`;document.head.appendChild(mapStyle);
+const mapStyle=document.createElement('style');mapStyle.textContent=`#minimap{position:absolute;right:12px;top:100px;width:174px;height:174px;border:2px solid #82704d;z-index:4;image-rendering:pixelated;background:#050509;cursor:pointer}#minimap.large{width:min(84vw,78vh);height:min(84vw,78vh);left:50%;top:50%;right:auto;transform:translate(-50%,-50%);z-index:10}#bounties{position:absolute;left:12px;top:106px;max-width:220px;color:#e4d8bb;text-shadow:1px 1px #000;font-size:12px;pointer-events:none;line-height:1.7}#runStatus{position:absolute;top:42px;left:50%;transform:translateX(-50%);max-width:70vw;text-align:center;color:#ffd27e;font-size:14px;text-shadow:1px 1px #000;pointer-events:none}#runPanel{position:absolute;z-index:12;left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,88vw);max-height:76vh;overflow:auto;padding:14px;border:2px solid #987248;background:#15131c;box-sizing:border-box;text-align:center}#runPanel button{font:inherit;margin:6px;padding:10px;min-height:42px;color:#ffe0a0;background:#30263b;border:1px solid #8c6b45;cursor:pointer}#runPanel p{font-size:13px;line-height:1.6}@media(max-width:600px){#minimap{top:105px;right:8px;width:102px;height:102px}#bounties{top:110px;left:8px;font-size:10px;max-width:calc(100vw - 130px)}#runStatus{top:42px;max-width:95vw;font-size:11px}#msg{top:68px}#dbg{max-width:190px!important;max-height:65vh!important}#info{top:14px;font-size:10px}#bag{top:10px;right:8px;font-size:10px}#time{top:44px;font-size:18px}#timeweather{top:62px!important;font-size:9px!important}#runStatus{top:78px;max-width:95vw;font-size:10px}#msg{top:110px;font-size:12px!important}#minimap{top:154px}#mapCaption{top:138px!important;right:8px!important;font-size:9px!important}#bounties{top:154px}}`;document.head.appendChild(mapStyle);
 const mapCanvas=document.createElement('canvas');mapCanvas.id='minimap';mapCanvas.width=mapCanvas.height=288;mapCanvas.title='地图 · M 放大/关闭（手机点击）';document.body.appendChild(mapCanvas);mapCanvas.onclick=()=>{mapLarge=!mapLarge;mapCanvas.classList.toggle('large',mapLarge);};
+const mapCaption=document.createElement('div');mapCaption.id='mapCaption';mapCaption.textContent='小地图 · M 放大';mapCaption.style.cssText='position:absolute;right:12px;top:82px;z-index:4;font-size:11px;color:#d3dbcc;text-shadow:1px 1px #000;pointer-events:none';document.body.appendChild(mapCaption);
 for(const id of ['bounties','runStatus']){const e=document.createElement('div');e.id=id;document.body.appendChild(e);}
 function runProp(kind,x,z){const a=RUN_ART[kind],fr=(PROP[a.prop]||PROP[a.fallback])[0],sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fr.t,color:a.color,transparent:true,alphaTest:.1}));sp.center.set(.5,0);sp.scale.set(a.h*fr.w/fr.h,a.h,1);sp.position.set(x,0,z);world.add(sp);return sp;}
 function clearRun(){for(const q of RUN.warnings){scene.remove(q.m);q.m.geometry.dispose();q.m.material.dispose();}RUN.exits=[];RUN.rages=[];RUN.bells=[];RUN.marks=[];RUN.warnings=[];RUN.boss=null;RUN.merchant=null;RUN.blood=null;RUN.stats=null;RUN.fog=null;RUN.eventDone=false;RUN.bossDone=false;RUN.overtime=false;RUN.spawn=0;mapT=0;mapLarge=false;mapCanvas.classList.remove('large');closeRunPanel();}
 function farPoint(from=[],dist=20){for(let k=0;k<350;k++){const x=R(5,MW-5),z=R(5,MH-5);if(Math.hypot(x-P.x,z-P.z)<12||from.some(p=>Math.hypot(x-p.x,z-p.z)<dist)||hitWall(x,z,1.8))continue;return [x,z];}return freeNear(MW-6,MH-6,5)||[MW/2,MH/2];}
 function initRun(){clearRun();RUN.fog=new Uint8Array(MW*MH);RUN.stats={elite:0,burnt:0,clean:0,gold:0,kills:0};RUN.bounties=shuffleArr(BOUNTY_POOL).slice(0,2);RUN.hurtCamps=new Set();RUN.cleared=new Set();RUN.hp=P.hp;RUN.exits.push({x:EX.x,z:EX.z,open:true,at:0,beam:EX.beam,portal:PORTAL});
- for(const at of [300,480]){const [x,z]=farPoint(RUN.exits,Math.min(MW*.36,48)),beam=EX.beam.clone(),portal=PORTAL?.clone();beam.material=EX.beam.material.clone();beam.position.set(x,7,z);beam.visible=false;world.add(beam);if(portal){portal.material=PORTAL.material.clone();portal.position.set(x,.05,z);portal.visible=false;world.add(portal);}RUN.exits.push({x,z,at,open:false,beam,portal});}
- // 每局仅 2～3 个金箱，其余按木/铁分布；营地中心保证至少一个高级箱。
- const goldCount=RI(2,3),sorted=[...CH].sort((a,b)=>Math.hypot(b.x-P.x,b.z-P.z)-Math.hypot(a.x-P.x,a.z-P.z));sorted.forEach((c,i)=>setChestTier(c,i<goldCount?'gold':c.big||Math.random()<.2?'iron':'wood'));
- for(const [x,z] of camps){const q=freeNear(x+.5,z+.5,2);if(q)addRunChest(...q,'iron');}
- const q=farPoint([],30);addRunChest(...q,'forbidden');
+ for(const at of [300,480]){const [x,z]=MAP.exits[at===300?1:2],beam=EX.beam.clone(),portal=PORTAL?.clone();beam.material=EX.beam.material.clone();beam.position.set(x,7,z);beam.visible=false;world.add(beam);if(portal){portal.material=PORTAL.material.clone();portal.position.set(x,.05,z);portal.visible=false;world.add(portal);}RUN.exits.push({x,z,at,open:false,beam,portal});}
+ // 分级宝箱随危险圈与模板布置；军营大帐内固定金箱，禁忌箱也在中心。
+ let goldLeft=RI(2,3)-1;for(const site of MAP.sites){const kind=site.kind;if(kind==='fort'){const q=mapPos(site,0,-4);addRunChest(...q,'gold');const f=mapPos(site,2,7);addRunChest(...f,'forbidden');}else if(kind==='large'){const q=mapPos(site,0,0),gold=goldLeft>0;if(gold)goldLeft--;addRunChest(...q,gold?'gold':'iron');}else if(['small','lumber','mine','ruin'].includes(kind)){const q=mapPos(site,1,2);if(!hitWall(...q,.3))addRunChest(...q,kind==='small'?'wood':mapDanger(...q)>.25?'iron':'wood');}}
  const [bx,bz]=farPoint([],25);RUN.blood={x:bx,z:bz,s:runProp('blood',bx,bz),used:false,active:false,left:45,out:0,wave:0};
- for(const [x,z] of shuffleArr(camps).slice(0,RI(2,3))){const q=freeNear(x+3,z,3);if(!q)continue;const b={x:q[0],z:q[1],s:runProp('bell',...q),hits:0,casts:new Set(),rung:false};b.guard=mkGob('gob_horn',q[0]+1,q[1],{campId:camps.findIndex(c=>c[0]===x&&c[1]===z)});b.guard.bell=b;RUN.bells.push(b);}
+ for(const [x,z] of shuffleArr(MAP.sites.filter(s=>s.kind==='large').map(s=>[s.x-.5,s.z-.5])).slice(0,RI(2,3))){const q=freeNear(x+3,z,3);if(!q)continue;const b={x:q[0],z:q[1],s:runProp('bell',...q),hits:0,casts:new Set(),rung:false};b.guard=mkGob('gob_horn',q[0]+1,q[1],{campId:camps.findIndex(c=>c[0]===x&&c[1]===z)});b.guard.bell=b;RUN.bells.push(b);}
 }
 function setChestTier(c,tier){c.tier=tier;c.big=tier!=='wood';if(!c.spr)return;const a=RUN_ART[tier],fr=(PROP[a.prop]||PROP[a.fallback])[0];c.k=a.h;c.spr.material.map=fr.t;c.spr.material.color.set(a.color);c.spr.scale.set(a.h*fr.w/fr.h,a.h,1);if(tier==='gold'||tier==='forbidden'){const light=new THREE.PointLight(a.color,4,8,2);light.position.set(c.x,1.3,c.z);world.add(light);c.glow=light;}}
 function addRunChest(x,z,tier){const a=RUN_ART[tier],c={x,z,tier,big:tier!=='wood',spr:runProp(tier,x,z),k:a.h,p:0,open:false};CH.push(c);if(tier==='gold'||tier==='forbidden'){c.glow=new THREE.PointLight(a.color,4,9,2);c.glow.position.set(x,1.3,z);world.add(c.glow);}return c;}
@@ -1479,7 +1515,7 @@ function midEvent(){if(MODE!=='wild'||RUN.eventDone)return;RUN.eventDone=true;co
  else if(kind===1){say('宝藏哥布林出现！15 秒内击败它');const q=freeNear(P.x+6,P.z,3)||freeNear(P.x,P.z,8);if(q){const g=mkGob('gob_thief',...q);g.treasure=true;g.escapeAt=S.t+15;g.coinT=0;RUN.marks.push({ref:g,type:'thief'});}}
  else if(kind===2){say('诅咒之月 · 120 秒：敌人更强，掉落翻倍');S.curseUntil=S.t+120;for(const z of Z)if(z.hp>0&&!z.npc){z.hp*=1.3;z.mhp*=1.3;z.cursed=true;}}
  else{say('流浪商人到来 · 停留 3 分钟');const [x,z]=farPoint([],15),g=mkGob('gob_merchant',x,z);g.npc=true;RUN.merchant={x,z,g,until:S.t+180};RUN.marks.push({x,z,type:'merchant'});}}
-function spawnBoss(){if(MODE!=='wild'||RUN.boss?.hp>0)return;RUN.bossDone=true;let q=farPoint([],30);for(let i=0;i<100&&Math.hypot(q[0]-P.x,q[1]-P.z)<28;i++)q=farPoint([],30);const g=mkGob('gob_king',...q,{st:'chase'});g.boss=true;g.elite=true;g.cd=2;g.move=0;g.attackIndex=0;RUN.boss=g;RUN.marks.push({ref:g,type:'boss'});say('哥布林王出现！小地图已标记');AUDIO.sfx('wave_horn');}
+function spawnBoss(){if(MODE!=='wild'||RUN.boss?.hp>0)return;RUN.bossDone=true;let q=null;for(let i=0;i<400;i++){const a=R(0,Math.PI*2),r=R(22,30),p=freeNear(MW/2+Math.cos(a)*r,MH/2+Math.sin(a)*r,3);if(p){q=p;break;}}q??=freeNear(MW/2+25,MH/2,6)||farPoint([],25);const g=mkGob('gob_king',...q,{st:'chase'});g.boss=true;g.elite=true;g.cd=2;g.move=0;g.attackIndex=0;RUN.boss=g;RUN.marks.push({ref:g,type:'boss'});say('哥布林王出现！小地图已标记');AUDIO.sfx('wave_horn');}
 function bossTick(g,dt){g.ph+=dt*6;g.hit=Math.max(0,g.hit-dt);g.cd-=dt;const dx=P.x-g.x,dz=P.z-g.z,d=Math.hypot(dx,dz)||1,fast=g.hp<g.mhp*.5,rate=fast?.65:1;
  if(g.action){g.action.t+=dt;const a=g.action;if(a.kind==='jump'){const k=Math.min(1,a.t/a.wait);g.jumpH=Math.sin(k*Math.PI)*4;g.x=a.sx+(a.x-a.sx)*k;g.z=a.sz+(a.z-a.sz)*k;}if(a.t>=a.wait){g.jumpH=0;removeWarning(a.w);if(a.kind==='summon'){for(let i=0,n=RI(4,6);i<n;i++){const q=freeNear(g.x,g.z,3);if(q)mkGob('goblin',...q,{st:'chase'});}}else{fxSpr('arcane_burst',a.x,.2,a.z,a.r*2,.35,'#d0a070');treeDust(a.x,a.z);if(Math.hypot(P.x-a.x,P.z-a.z)<a.r+P.r)playerDamage(a.kind==='jump'?38:32);hitTrees(a.x,a.z,a.r,{stage:3,el:'earth',castId:'boss'+CASTID++});}g.bossAnim='strike';g.action=null;g.cd=(fast?1.4:2.3);}return;}
  g.bossAnim=null;if(g.cd<=0){const kind=['hammer','jump','summon'][g.attackIndex++%3];if(kind==='hammer'&&d>4){moveBody(g,dx/d*g.sp*dt,dz/d*g.sp*dt);return;}const jump=kind==='jump',x=jump?P.x:g.x,z=jump?P.z:g.z,r=jump?3.2:3;g.bossAnim='windup';g.action={kind,x,z,r,sx:g.x,sz:g.z,t:0,wait:kind==='hammer'?.6:kind==='jump'?1.15*rate:.9*rate,w:kind==='summon'?null:warning(x,z,r,2)};return;}
@@ -1487,7 +1523,7 @@ function bossTick(g,dt){g.ph+=dt*6;g.hit=Math.max(0,g.hit-dt);g.cd-=dt;const dx=
 function specialMobTick(z,dt){if(z.boss){if(z.burrow>0){z.burrow-=dt;if(z.burrow<=0){[z.x,z.z]=z.burrowTo;treeDust(z.x,z.z);}return true;}bossTick(z,dt);return true;}if(z.npc)return true;if(z.treasure){z.ph+=dt*10;z.hit=Math.max(0,z.hit-dt);if(S.t>=z.escapeAt){treeDust(z.x,z.z);dropActor(z.a);z.hp=0;z.dieT=3;return true;}const a=Math.atan2(z.z-P.z,z.x-P.x),dx=Math.cos(a)*z.sp,dz=Math.sin(a)*z.sp;moveBody(z,dx*dt,dz*dt);recoverMonster(z,dt,dx,dz);if((z.coinT-=dt)<=0){z.coinT=.7;BAG_SYS.dropCopper(z.x,z.z,RI(1,3));}return true;}
  if(z.bell&&!z.bell.rung&&z.bell.hits<3){const b=z.bell;if(b.started||seesPlayer(z,Math.hypot(P.x-z.x,P.z-z.z))){b.started??=S.t;b.elapsed=S.t-b.started;const d=Math.hypot(b.x-z.x,b.z-z.z)||1;moveBody(z,(b.x-z.x)/d*z.sp*dt,(b.z-z.z)/d*z.sp*dt);z.ph+=dt*6;if(b.elapsed>=3){b.rung=true;startRage('bell'+RUN.bells.indexOf(b),40,{x:b.x,z:b.z,r:30});for(let id=0;id<camps.length;id++)if(Math.hypot(camps[id][0]-b.x,camps[id][1]-b.z)<=30)alertCamp(id);}return true;}}return false;}
 function hitBells(x,z,r,o={}){if(MODE!=='wild'||o.castId==null)return;for(const b of RUN.bells){if(b.hits>=3||Math.hypot(x-b.x,z-b.z)>r+.6||b.casts.has(o.castId))continue;b.casts.add(o.castId);if(++b.hits>=3){world.remove(b.s);treeDust(b.x,b.z);say('警钟塔已摧毁');}}}
-function tickRun(dt){if(!RUN.stats)return;for(const e of RUN.exits){if(!e.open&&S.t>=e.at)openExit(e);if(e.open){e.beam.material.opacity=.2+Math.sin(S.t*4)*.05;if(e.portal)e.portal.material.map=PROP.portal[(S.t*6|0)%4].t;}}
+function tickRun(dt){if(!RUN.stats)return;tickRuinSpawns();for(const e of RUN.exits){if(!e.open&&S.t>=e.at)openExit(e);if(e.open){e.beam.material.opacity=.2+Math.sin(S.t*4)*.05;if(e.portal)e.portal.material.map=PROP.portal[(S.t*6|0)%4].t;}}
  const nearest=RUN.exits.filter(e=>e.open).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];if(nearest){EX.x=nearest.x;EX.z=nearest.z;}if(S.t>=300)midEvent();if(S.t>=420&&!RUN.bossDone)spawnBoss();
  const old=RUN.rages.length;RUN.rages=RUN.rages.filter(r=>r.until>S.t);S.rage=RUN.rages.some(r=>!r.local)?1:0;if(old!==RUN.rages.length){for(const z of Z)if(z.hp>0&&z.st==='chase'&&!isRaging(z)){z.st='search';z.searchT=8;z.lx=z.wx=P.x;z.lz=z.wz=P.z;}say('暴走结束');}
  for(const z of Z){if(S.curseUntil>S.t&&z.hp>0&&!z.npc&&!z.cursed){z.hp*=1.3;z.mhp*=1.3;z.cursed=true;}else if(!(S.curseUntil>S.t)&&z.cursed){z.hp/=1.3;z.mhp/=1.3;z.cursed=false;}if(isRaging(z)&&z.hp>0&&!z.npc&&!z.boss&&!z.treasure)wakeOne(z);}
@@ -1498,8 +1534,8 @@ function tickRun(dt){if(!RUN.stats)return;for(const e of RUN.exits){if(!e.open&&
  if(P.hp<RUN.hp)notePlayerHit();RUN.hp=P.hp;
  mapT-=dt;if(mapT<=0){mapT=.15;const r=12;for(let y=Math.max(0,(P.z-r)|0);y<Math.min(MH,P.z+r);y++)for(let x=Math.max(0,(P.x-r)|0);x<Math.min(MW,P.x+r);x++)if(Math.hypot(x-P.x,y-P.z)<r)RUN.fog[y*MW+x]=1;}
 }
-function drawRunMap(){const on=MODE==='wild'&&!!RUN.fog;mapCanvas.style.display=on?'block':'none';$('bounties').style.display=on?'block':'none';$('runStatus').style.display=on?'block':'none';if(!on)return;const g=mapCanvas.getContext('2d'),n=mapCanvas.width,k=n/MW;g.fillStyle='#050509';g.fillRect(0,0,n,n);const cols=['#344733','#765240','#28516a','#777264','#294535'];for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(RUN.fog[y*MW+x]){g.fillStyle=cols[tile[y*MW+x]];g.fillRect(x*k,y*k,Math.ceil(k),Math.ceil(k));}
- const mark=(x,z,c,r=2,always=false)=>{if(!always&&!RUN.fog[(z|0)*MW+(x|0)])return;g.fillStyle=c;g.fillRect(x*k-r,z*k-r,r*2,r*2);};for(const [x,z] of camps)mark(x,z,'#e3a46a');for(const a of (window.__w?.altars||[]))if(!a.used)mark(a.x,a.z,'#b38de8');for(const c of CH)if(!c.open)mark(c.x,c.z,c.tier==='gold'?'#ffdd50':c.tier==='forbidden'?'#d773ed':'#a99570');for(const e of RUN.exits)if(e.open)mark(e.x,e.z,'#65dbff',3,true);for(const b of RUN.bells)if(b.hits<3)mark(b.x,b.z,'#df9940');if(RUN.blood&&!RUN.blood.used)mark(RUN.blood.x,RUN.blood.z,'#ed456b');for(const m of RUN.marks){const q=m.ref||m;if(m.ref&&m.ref.hp<=0)continue;if(m.type==='merchant'&&S.t>=RUN.merchant?.until)continue;mark(q.x,q.z,m.type==='boss'?'#ff5555':m.type==='shard'?'#edb2ff':'#ffe17b',m.type==='boss'?4:3,true);}if(RUN.rages.length)for(const z of Z)if(z.hp>0&&!z.npc)mark(z.x,z.z,isRaging(z)?'#ff3838':'#b36f50',1);mark(P.x,P.z,'#fff4cc',3,true);
+function drawRunMap(){const on=MODE==='wild'&&!!RUN.fog;mapCanvas.style.display=on?'block':'none';mapCaption.style.display=on&&!mapLarge?'block':'none';$('bounties').style.display=on?'block':'none';$('runStatus').style.display=on?'block':'none';if(!on)return;const g=mapCanvas.getContext('2d'),n=mapCanvas.width,k=n/MW;g.fillStyle='#050509';g.fillRect(0,0,n,n);const cols=['#344733','#765240','#28516a','#777264','#294535'];for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(RUN.fog[y*MW+x]){g.fillStyle=cols[tile[y*MW+x]];g.fillRect(x*k,y*k,Math.ceil(k),Math.ceil(k));}
+ const mark=(x,z,c,r=2,always=false)=>{if(!always&&!RUN.fog[(z|0)*MW+(x|0)])return;g.fillStyle=c;g.fillRect(x*k-r,z*k-r,r*2,r*2);};for(const site of MAP.sites)mark(site.x,site.z,site.kind==='fort'?'#f06040':site.kind==='ruin'?'#a6b4ba':site.kind==='mine'?'#b5b9cb':site.kind==='lumber'?'#c5a56e':'#e3a46a');for(const a of (window.__w?.altars||[]))if(!a.used)mark(a.x,a.z,'#b38de8');for(const c of CH)if(!c.open)mark(c.x,c.z,c.tier==='gold'?'#ffdd50':c.tier==='forbidden'?'#d773ed':'#a99570');for(const e of RUN.exits)if(e.open)mark(e.x,e.z,'#65dbff',3,true);for(const b of RUN.bells)if(b.hits<3)mark(b.x,b.z,'#df9940');if(RUN.blood&&!RUN.blood.used)mark(RUN.blood.x,RUN.blood.z,'#ed456b');for(const m of RUN.marks){const q=m.ref||m;if(m.ref&&m.ref.hp<=0)continue;if(m.type==='merchant'&&S.t>=RUN.merchant?.until)continue;mark(q.x,q.z,m.type==='boss'?'#ff5555':m.type==='shard'?'#edb2ff':'#ffe17b',m.type==='boss'?4:3,true);}if(RUN.rages.length)for(const z of Z)if(z.hp>0&&!z.npc)mark(z.x,z.z,isRaging(z)?'#ff3838':'#b36f50',1);mark(P.x,P.z,'#fff4cc',3,true);
  $('bounties').innerHTML='赏金（撤离领取）<br>'+RUN.bounties.map(b=>{const v=b.id==='early'?(S.t<360?'进行中':'已超时'):Math.min(b.max,RUN.stats[b.id])+'/'+b.max;return b.n+' '+v+' · '+b.reward+'晶';}).join('<br>');const rage=RUN.rages.length?'哥布林暴走！ '+(RUN.rages.some(r=>r.until===Infinity)?'持续至撤离/死亡':Math.ceil(Math.max(...RUN.rages.map(r=>r.until-S.t)))+' 秒'):'';const boss=RUN.boss?.hp>0?'哥布林王 '+Math.ceil(RUN.boss.hp)+' / '+Math.ceil(RUN.boss.mhp):'';$('runStatus').textContent=[rage,RUN.blood?.active?'血月守卫 '+Math.ceil(RUN.blood.left)+' 秒':S.curseUntil>S.t?'诅咒之月 '+Math.ceil(S.curseUntil-S.t)+' 秒':'',boss].filter(Boolean).join(' · ');}
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))return;if(e.code==='Escape'&&runPanel){closeRunPanel();e.stopImmediatePropagation();return;}if(e.code==='KeyM'&&!e.repeat&&MODE==='wild'){mapCanvas.click();e.preventDefault();}},true);
 /* ===== [十分钟节奏] 结束 ===== */
@@ -1518,7 +1554,7 @@ if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText
     row('成长',btn('learnall','学会全部元素和法术')+btn('tower3','塔升到 3 阶')+btn('towerdown','塔降 1 阶')+btn('shards','塔之碎片 +2')+btn('maxups','强化全满'))+
     row('资源',btn('gem','水晶 +500')+btn('cu','+500 铜币')+btn('rune1','随机祝福')+btn('rune3','随机史诗祝福'))+
     row('怪物',btn('event5','跳到 5 分钟事件')+btn('boss','召唤 Boss')+btn('rage60','触发暴走 60 秒')+btn('exits','开全部撤离点')+btn('reveal','点亮小地图')+btn('hunt','召唤追猎队')+btn('ignite','点燃附近的树')+btn('pack','刷一群')+btn('elite','刷精英')+btn('killall','清屏')+btn('peace','怪物不动 开/关'))+
-    row('传送',btn('tpx','撤离点')+btn('tpa','最近祭坛')+btn('tpc','最近营地')+btn('tpch','最近宝箱'))+
+    row('传送',btn('tpfort','传送到军营')+btn('tpruin','传送到最近的废墟')+btn('sitebounds','显示据点范围')+btn('tpx','撤离点')+btn('tpa','最近祭坛')+btn('tpc','最近营地')+btn('tpch','最近宝箱'))+
     row('其他',btn('edge','描边 开/关')+btn('resetsave','重置存档'))+'</div><div id="dbgfps" style="color:#807060"></div>';
   {const h=box.querySelector('#dbgh'),bd=box.querySelector('#dbgb');let dr=null,moved=false;try{const sv=JSON.parse(localStorage.getItem('ac_dbg')||'null');if(sv){box.style.left=sv.x+'px';box.style.top=sv.y+'px';if(sv.c)bd.style.display='none';}}catch(e){}
    const save=()=>{try{localStorage.setItem('ac_dbg',JSON.stringify({x:box.offsetLeft,y:box.offsetTop,c:bd.style.display==='none'}));}catch(e){}};
@@ -1539,7 +1575,7 @@ if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText
     else if(k==='event5'){if(MODE==='wild'){S.t=Math.max(S.t,300);midEvent();}}else if(k==='boss'){spawnBoss();}else if(k==='rage60'){if(MODE==='wild')startRage('debug',60);}else if(k==='exits'){if(MODE==='wild')for(const e of RUN.exits)openExit(e);}else if(k==='reveal'){if(RUN.fog)RUN.fog.fill(1);}else if(k==='hunt'){spawnHunters();}else if(k==='ignite'){if(MODE==='wild')for(const t of WILD_TREES)if(t.state==='ok'&&Math.hypot(t.x-P.x,t.z-P.z)<8)destroyTree(t,'fire',P.x,P.z);}else if(k==='pack'){if(MODE==='wild')spawnPack();}else if(k==='elite'){if(MODE==='wild'){spawnPack();for(const z of Z.slice(-6)){z.hp*=4;z.mhp*=4;z.big=1.4;}}}
     else if(k==='killall'){for(const z of Z)if(z.hp>0&&Math.hypot(z.x-P.x,z.z-P.z)<30)hurt(z,99999,P.x,P.z,3,{noStack:1});}
     else if(k==='peace'){peace=!peace;say('怪物不动 '+(peace?'开':'关'));}
-    else if(k==='tpx'){if(MODE==='wild')tp(EX.x,EX.z);}else if(k==='tpa'){const L=(W().altars||[]).filter(a=>!a.used);const a=near(L);if(a)tp(a.x,a.z);}
+    else if(k==='tpfort'){if(MODE==='wild'&&MAP.fort){const p=mapPos(MAP.fort,0,13);tp(...p);}}else if(k==='tpruin'){if(MODE==='wild'){const q=near(MAP.sites.filter(s=>s.kind==='ruin'));if(q)tp(q.x,q.z+3);}}else if(k==='sitebounds'){if(MODE==='wild')toggleSiteBounds();}else if(k==='tpx'){if(MODE==='wild')tp(EX.x,EX.z);}else if(k==='tpa'){const L=(W().altars||[]).filter(a=>!a.used);const a=near(L);if(a)tp(a.x,a.z);}
     else if(k==='tpc'){const a=near(camps.map(([x,z])=>({x:x+.5,z:z+.5})));if(a)tp(a.x,a.z+3);}else if(k==='tpch'){const a=near(CH.filter(c=>!c.open));if(a)tp(a.x,a.z);}
     else if(k==='edge'){EDGE=!EDGE;}else if(k==='resetsave'){if(!confirm('重置游戏存档？法师塔将回到 1 阶，水晶和解锁记录会清空。'))return;try{localStorage.removeItem('wildmage');}catch(err){}location.reload();}});
   window.__dbgTick=dt=>{if(!P)return;if(god){P.hp=P.mhp;P.inv=Math.max(P.inv,.1);}if(mpInf)P.mp=P.mmp;if(peace)for(const z of Z){if(z.hp>0){z.st='idle';z.atk=1;z.wT=1;}}
@@ -2087,7 +2123,7 @@ const BAG_SYS=(()=>{
   }
 
   function rollRune(x,z){
-    const df=Math.min(1,Math.hypot(x-MW/2,z-MH/2)/(MW*.5));
+    const df=mapDanger(x,z);
     const pEpic=.02+.18*df,pRare=.13+.27*df,r=Math.random();
     const rar=r<pEpic?3:r<pEpic+pRare?2:1;
     const id=PICK(RUNE_IDS);
@@ -2518,7 +2554,7 @@ function spawnAltars(){
   const C=MW/2;
   const canPlace=(x,y,minSp)=>{
     if(x<6||y<6||x>=MW-6||y>=MH-6)return false;
-    if(Math.hypot(x-C,y-C)<ALTARS.minFromSpawn)return false;
+    if(Math.hypot(x-MAP.spawn[0],y-MAP.spawn[1])<ALTARS.minFromSpawn)return false;
     if(Math.hypot(x+.5-EX.x,y+.5-EX.z)<ALTARS.minFromExtract)return false;
     for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
       const idx=(y+dy)*MW+(x+dx);
@@ -2531,7 +2567,7 @@ function spawnAltars(){
     const X=x+.5,Z=y+.5;
     solid[y*MW+x]=1;
     const type=pickAltarType();
-    const distFactor=Math.min(1,Math.hypot(X-C,Z-C)/(MW*.45));
+    const distFactor=mapDanger(X,Z);
     const al={
       id:ALTAR_LIST.length,type,x:X,z:Z,distFactor,
       used:false,activated:type!=='greed'&&type!=='trial',
@@ -2540,16 +2576,16 @@ function spawnAltars(){
     };
     buildAltarMesh(al);
     // 守卫：试炼祭坛另有精英波次，其余祭坛周围驻守一群哥布林，打完才能领祝福
-    al.guards=[];if(type!=='trial'){const n=type==='curse'?RI(3,5):RI(6,9)+Math.round(distFactor*5);for(let i=0;i<n;i++){const p=freeNear(X,Z,4.5);if(p)al.guards.push(mkGob(pickK(distFactor),p[0],p[1],{hm:1+distFactor*.8}));}}
+    al.ruinSite=MAP.sites.find(s=>s.kind==='ruin'&&Math.hypot(s.x-X,s.z-Z)<s.r);al.guards=[];if(type!=='trial'&&!al.ruinSite){const n=type==='curse'?RI(3,5):RI(6,9)+Math.round(distFactor*5);for(let i=0;i<n;i++){const p=freeNear(X,Z,4.5);if(p)al.guards.push(mkGob(pickK(distFactor),p[0],p[1],{hm:1+distFactor*.8}));}}
     ALTAR_LIST.push(al);
   };
   // 一半左右放在遗迹附近
-  const ruinWant=Math.round(target*ALTARS.ruinShare);
+  const ruinWant=target;
   const shRuins=shuffleArr(ruins);
   for(const [rx,ry] of shRuins){
     if(ALTAR_LIST.length>=ruinWant)break;
     for(let t=0;t<40;t++){
-      const ang=R(0,6.283),d=R(ALTARS.ruinDist[0],ALTARS.ruinDist[1]);
+      const ang=R(0,6.283),d=R(1,3);
       const x=Math.round(rx+Math.cos(ang)*d),y=Math.round(ry+Math.sin(ang)*d);
       if(canPlace(x,y,ALTARS.minSpacing)){placeAt(x,y);break;}
     }
@@ -2559,7 +2595,7 @@ function spawnAltars(){
     const minSp=pass===0?ALTARS.minSpacing:12;
     for(let t=0;t<400&&ALTAR_LIST.length<target;t++){
       const x=RI(8,MW-9),y=RI(8,MH-9);
-      if(camps.some(([cx,cy])=>Math.hypot(cx-x,cy-y)<8))continue;
+      if(mapDanger(x,y)<.25||camps.some(([cx,cy])=>Math.hypot(cx-x,cy-y)<8))continue;
       if(canPlace(x,y,minSp))placeAt(x,y);
     }
   }
@@ -2779,7 +2815,7 @@ addEventListener('keydown',e=>{
 },true);
 
 if(window.__w){
-  if(DEBUG)Object.assign(window.__w,{hitMonster:hurt,cast:castShoot,spawnBoss,hitTrees,spawnHunters,getRun:()=>RUN,getDrops:()=>DROPS,getState:()=>({running,PAUSE,mode:MODE})});
+  if(DEBUG)Object.assign(window.__w,{hitMonster:hurt,cast:castShoot,spawnBoss,hitTrees,spawnHunters,getRun:()=>RUN,getMap:()=>MAP,getDrops:()=>DROPS,getState:()=>({running,PAUSE,mode:MODE})});
   Object.defineProperty(window.__w,'altars',{get:()=>ALTAR_LIST});
   window.__w.ALTARS=ALTARS;
 }
