@@ -994,7 +994,7 @@ const EV=[],ZONES=[],later=(t,fn)=>EV.push({t,fn});
 const CAST_SFX=['cast_arcane','cast_ice','cast_water','cast_thunder','cast_earth'],BIG_SFX=['big_arcane','big_ice','big_water','big_thunder','big_earth'],BOOM_SFX=['boom_arcane','boom_ice','boom_water','boom_thunder','boom_earth'];
 const dmgK=()=>(1+META.lv.dmg*.15)*(1+(P.g?.dmg||0));
 function newSlots(){return ['fire','ice','nova','storm'].map((id,i)=>({id,el:i<2?id:CFG.scrolls[id].el,m:{},cdT:0}));}
-function syncSpells(){P.loadout??=JSON.parse(JSON.stringify(DEFAULT_LOADOUT));P.runes??=[[],[]];P.g??={dmg:0,ms:0,mhpMul:0};P.slots??=newSlots();for(let i=0;i<4;i++){const sl=P.slots[i];sl.id=i<2?(CFG[P.loadout.el?.[i]]?P.loadout.el[i]:DEFAULT_LOADOUT.el[i]):(CFG.scrolls[P.loadout.scrolls?.[i-2]]?P.loadout.scrolls[i-2]:null);sl.el=i<2?sl.id:(CFG.scrolls[sl.id]?.el||'arcane');sl.m={};if(i<2){const src=P._runeSlots&&P._runeSlots[i]?P._runeSlots[i].filter(Boolean):(P.runes[i]||[]).map(id=>({id,rar:1}));for(const ru of src.slice(0,3))sl.m[ru.id]=(sl.m[ru.id]||0)+(ru.rar||1);}}}
+function syncSpells(){P.loadout??=JSON.parse(JSON.stringify(DEFAULT_LOADOUT));P.runes??=[[],[]];P.g??={dmg:0,ms:0,mhpMul:0};P.slots??=newSlots();for(let i=0;i<4;i++){const sl=P.slots[i];sl.id=i<2?(CFG[P.loadout.el?.[i]]?P.loadout.el[i]:DEFAULT_LOADOUT.el[i]):(CFG.scrolls[P.loadout.scrolls?.[i-2]]?P.loadout.scrolls[i-2]:null);sl.el=i<2?sl.id:(CFG.scrolls[sl.id]?.el||'arcane');sl.m={};if(i<2){const src=P._runeSlots&&P._runeSlots[i]?P._runeSlots[i].filter(Boolean):(P.runes[i]||[]).map(id=>({id,rar:1}));for(const ru of [...src.slice(0,3),...((P.bless&&P.bless[i])||[])])sl.m[ru.id]=(sl.m[ru.id]||0)+(ru.rar||1);}}}
 const slotM=(sl,k)=>sl.m[k]||0;
 function chargeStage(i=P.chSlot){return CFG.charge.filter(t=>P.ch>=t*Math.pow(.8,slotM(P.slots[i],'chargeFast'))).length;}
 function beginCharge(i){if(PAUSE||BAG_SYS.open||!running||P.hp<=0||P.dt>0||P.recall||P.ch>=0)return;syncSpells();P.ch=0;P.chSlot=i;}
@@ -1203,7 +1203,7 @@ if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText
     row('时段',TIMEWEATHER.periods.map((p,i)=>btn('t:'+i,p.name)).join(''))+
     row('时间',btn('time:300','跳到 5 分')+btn('time:590','快天黑')+btn('time:601','狂暴'))+
     row('主角',btn('god','无敌 开/关')+btn('heal','回满')+btn('mp','魔力无限')+btn('fast','移速 ×2'))+
-    row('资源',btn('gem','+500 水晶')+btn('cu','+500 铜币')+btn('rune1','随机符文')+btn('rune3','随机史诗符文'))+
+    row('资源',btn('gem','+500 水晶')+btn('cu','+500 铜币')+btn('rune1','随机祝福')+btn('rune3','随机史诗祝福'))+
     row('怪物',btn('pack','刷一群')+btn('elite','刷精英')+btn('killall','清屏')+btn('peace','怪物不动 开/关'))+
     row('传送',btn('tpx','撤离点')+btn('tpa','最近祭坛')+btn('tpc','最近营地')+btn('tpch','最近宝箱'))+
     row('其他',btn('edge','描边 开/关')+btn('resetsave','清空存档并刷新'))+'<div id="dbgfps" style="color:#807060"></div>';
@@ -1216,7 +1216,7 @@ if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText
     else if(k==='god'){god=!god;say('无敌 '+(god?'开':'关'));}else if(k==='heal'){P.hp=P.mhp;P.mp=P.mmp;}else if(k==='mp'){mpInf=!mpInf;say('魔力无限 '+(mpInf?'开':'关'));}
     else if(k==='fast'){P.g.ms=(P.g.ms||0)>=1?0:1;say('移速 '+((P.g.ms||0)>=1?'×2':'正常'));}
     else if(k==='gem'){META.gem+=500;saveMeta();say('+500 水晶');}else if(k==='cu'){P.copper=(P.copper||0)+500;say('+500 铜币');}
-    else if(k==='rune1'||k==='rune3'){const ids=['multi','pierce','split','home','size','rate','dmg','chargeFast','holdLong','burnSpread','iceShard','chainPlus','wetLong'];const id=ids[Math.random()*ids.length|0];const ok=window.GAME&&window.GAME.addItem?window.GAME.addItem({type:'rune',id,rar:k==='rune3'?3:1+(Math.random()*3|0)}):false;say(ok?'得到符文：'+id:'背包已满或背包系统未就绪');}
+    else if(k==='rune1'||k==='rune3'){const ids=['multi','pierce','split','home','size','rate','dmg','chargeFast','holdLong','burnSpread','iceShard','chainPlus','wetLong'];const id=ids[Math.random()*ids.length|0];const sl=Math.random()<.5?0:1;P.bless=P.bless||[[],[]];P.bless[sl].push({id,rar:k==='rune3'?3:1+(Math.random()*3|0)});syncSpells();say(`祝福：${['左键','右键'][sl]} ${id}`);}
     else if(k==='pack'){if(MODE==='wild')spawnPack();}else if(k==='elite'){if(MODE==='wild'){spawnPack();for(const z of Z.slice(-6)){z.hp*=4;z.mhp*=4;z.big=1.4;}}}
     else if(k==='killall'){for(const z of Z)if(z.hp>0&&Math.hypot(z.x-P.x,z.z-P.z)<30)hurt(z,99999,P.x,P.z,3,{noStack:1});}
     else if(k==='peace'){peace=!peace;say('怪物不动 '+(peace?'开':'关'));}
@@ -1588,7 +1588,7 @@ const BAG_SYS=(()=>{
       <div class="bm-hd">
         <div class="bm-tabs">
           <button class="bm-tab ${curTab==='bag'?'on':''}" data-tab="bag">背包</button>
-          <button class="bm-tab ${curTab==='rune'?'on':''}" data-tab="rune">符文</button>
+
         </div>
         <button class="bm-x" id="bmClose">关闭（P / Esc）</button>
       </div>
@@ -1711,13 +1711,13 @@ const BAG_SYS=(()=>{
     else if(z.k==='gob_blade')dropCopper(z.x,z.z,RI(4,8));
     else if(Math.random()<.65)dropCopper(z.x,z.z,RI(1,3));
     const rc=(z.k==='gob_boar'||z.k==='gob_blade')?.4:.03;
-    if(Math.random()<rc)dropRune(z.x,z.z,rollRune(z.x,z.z));
+    // 符文不再掉落（改为祭坛祝福）
   }
 
   function onChest(c){
     if(MODE!=='wild')return;
     dropCopper(c.x,c.z,c.big?RI(18,30):RI(6,12));
-    if(Math.random()<.6)dropRune(c.x,c.z,rollRune(c.x,c.z));
+
   }
 
   function onDropPick(d){
@@ -2089,7 +2089,8 @@ function rollAltarCards(al){
     const allIds=Object.keys(ALTARS.runes);
     ids=shuffleArr(allIds).slice(0,3);
   }
-  return ids.map(id=>({kind:'rune',item:{type:'rune',id,rar:rollAltarRarity(al.distFactor,minRar)}}));
+  const els=getAltarLoadoutEl();
+  return ids.map(id=>{const eSlot=Object.entries(ALTARS.elRuneMap).find(([e,r])=>r===id);let slot=Math.random()<.5?0:1;if(eSlot){const k=els.indexOf(eSlot[0]);if(k>=0)slot=k;}return {kind:'rune',slot,item:{type:'rune',id,rar:rollAltarRarity(al.distFactor,minRar)}};});
 }
 
 function initAltarUI(){
@@ -2191,6 +2192,8 @@ function spawnAltars(){
       phase:R(0,6.28),mesh:null
     };
     buildAltarMesh(al);
+    // 守卫：试炼祭坛另有精英波次，其余祭坛周围驻守一群哥布林，打完才能领祝福
+    al.guards=[];if(type!=='trial'){const n=type==='curse'?RI(3,5):RI(6,9)+Math.round(distFactor*5);for(let i=0;i<n;i++){const p=freeNear(X,Z,4.5);if(p)al.guards.push(mkGob(pickK(distFactor),p[0],p[1],{hm:1+distFactor*.8}));}}
     ALTAR_LIST.push(al);
   };
   // 一半左右放在遗迹附近
@@ -2230,6 +2233,7 @@ function nearAltarHint(){
   const al=nearAltar();
   if(!al)return null;
   const cfg=ALTARS.types[al.type];
+  {const gl=(al.guards||[]).filter(g=>g.hp>0).length;if(gl>0)return {n:`${cfg.n}（守卫剩 ${gl} 只）`};}
   if(al.type==='trial'&&al.trial&&al.trial.active){
     const alive=al.trial.mobs.filter(m=>m.hp>0).length;
     return {n:`试炼进行中：剩余 ${alive} 只（${Math.ceil(al.trial.timeLeft)}s）`,raw:true};
@@ -2268,6 +2272,7 @@ function interactAltar(){
   if(typeof BAG_SYS!=='undefined'&&BAG_SYS.open)return false;
   const al=nearAltar();
   if(!al)return false;
+  const gl=(al.guards||[]).filter(g=>g.hp>0).length;if(gl>0){AUDIO.sfx('no_mp');say(`先击败祭坛守卫（还剩 ${gl} 只）`);return true;}
   if(al.type==='greed'&&!al.activated){
     const cost=ALTARS.types.greed.activateCost;
     if(!spendAltarCopper(cost)){
@@ -2318,7 +2323,7 @@ function renderAltarUI(warn){
       return `<div class="acard" data-i="${i}" style="border-color:${col}"><small style="color:${col}">诅咒 · 立刻生效</small><b>${c.curse.n}</b><p>${c.curse.d}</p><kbd>${i+1}</kbd></div>`;
     }
     const it=c.item,ri=ALTARS.rarityInfo[it.rar]||ALTARS.rarityInfo[1],rn=ALTARS.runes[it.id]||{n:it.id,d:()=>''};
-    return `<div class="acard" data-i="${i}" style="border-color:${ri.c}"><small style="color:${ri.c}">${ri.n} · 符文</small><b>${rn.n}</b><p>${rn.d(it.rar)}</p><kbd>${i+1}</kbd></div>`;
+    const EN={fire:'火',ice:'冰',thunder:'雷',water:'水',arcane:'奥术'},sl=c.slot||0,el=getAltarLoadoutEl()[sl];return `<div class="acard" data-i="${i}" style="border-color:${ri.c}"><small style="color:${ri.c}">${ri.n} · 祝福 · ${['左键','右键'][sl]}（${EN[el]||el}）</small><b>${rn.n}</b><p>${rn.d(it.rar)}</p><kbd>${i+1}</kbd></div>`;
   }).join('');
   for(const el of $('altarCards').querySelectorAll('.acard')){
     el.onclick=()=>pickAltarCard(+el.dataset.i);
@@ -2353,24 +2358,9 @@ function pickAltarCard(idx){
     closeAltar();
     return;
   }
-  const item={type:'rune',id:c.item.id,rar:c.item.rar};
-  const rn=ALTARS.runes[item.id]||{n:item.id};
-  const ri=ALTARS.rarityInfo[item.rar]||ALTARS.rarityInfo[1];
-  if(window.GAME&&typeof window.GAME.addItem==='function'){
-    const ok=window.GAME.addItem(item);
-    if(ok===false){
-      AUDIO.sfx('no_mp');
-      const tip='背包已满！请先按 Esc 去整理背包，再回来选择';
-      say(tip);
-      renderAltarUI(tip);
-      return;
-    }
-    AUDIO.sfx('pick_sp');
-    say(`获得 ${ri.n}符文：${rn.n}`);
-  }else{
-    AUDIO.sfx('pick_sp');
-    say(`获得 ${ri.n}符文：${rn.n}（背包接口未就绪）`);
-  }
+  const rn=ALTARS.runes[c.item.id]||{n:c.item.id};const ri=ALTARS.rarityInfo[c.item.rar]||ALTARS.rarityInfo[1];
+  P.bless=P.bless||[[],[]];P.bless[c.slot||0].push({id:c.item.id,rar:c.item.rar});if(typeof syncSpells==='function')syncSpells();
+  AUDIO.sfx('pick_sp');say(`获得祝福：${['左键','右键'][c.slot||0]} · ${ri.n}${rn.n}`);
   ringFx(al.x,al.z,getAltarColor(al.type));
   extinguishAltar(al);
   closeAltar();
@@ -2387,7 +2377,8 @@ function tickAltars(dt){
     if(!al.used&&al.mesh){
       al.phase+=dt;
       const pulse=al.trial&&al.trial.active?7:3;
-      al.mesh.beamMat.opacity=(al.trial&&al.trial.active?.34:.22)+Math.sin(al.phase*pulse)*.08;
+      const guarded=(al.guards||[]).some(g=>g.hp>0);if(al.guards&&al.guards.length&&!guarded&&!al.cleared){al.cleared=true;ringFx(al.x,al.z,getAltarColor(al.type));AUDIO.sfx('charge_ready');say(`${ALTARS.types[al.type].n}的守卫已清除，按 F 领取祝福`);}
+      al.mesh.beamMat.opacity=guarded?.06:(al.trial&&al.trial.active?.34:.22)+Math.sin(al.phase*pulse)*.08;al.mesh.cry.visible=!guarded;
       al.mesh.cry.position.y=1.45+Math.sin(al.phase*2.5)*.14;
       al.mesh.cry.rotation.y+=dt*(al.trial&&al.trial.active?3.2:1.2);
       if(al.type==='element'){
