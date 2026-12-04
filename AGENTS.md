@@ -4,7 +4,7 @@
 
 ## 推送规则
 - 只推 `preview` 分支；`main` 等用户说「上线」才动。推送前先 `git fetch origin preview`，保留别人的修改。
-- 试玩链接用完整提交号：`https://raw.githack.com/Bright-ShenJiahao/arcane-cycle/<完整提交号>/index.html`
+- 试玩链接用完整提交号：`https://raw.githack.com/Bright-ShenJiahao/arcane-cycle/<完整提交号>/index.html?debug`
 
 ## 做事方式
 - 先讨论再改；指出美术问题先在图上圈出来，等用户确认。
