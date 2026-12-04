@@ -70,3 +70,7 @@
 - 名字：oak_/autumn_/pine_/spruce_ + ok/burnt/split/broken（阔叶/秋色/高松/矮松 × 正常/烧焦/雷劈/打断）
 - broken（树桩+倒地树干）的落地锚点在左侧树桩处：水平锚点约 0.15（不是 0.5），碰撞只算树桩，倒地树干可穿过
 - 注意 props.png 已高 3226px，接近 4096 上限，以后新素材另开图集
+
+## 事件素材（props2 图集，2026-12-04 已切图，已加载进 PROP，代码待用）
+- art/wild3d/props2.png/json，名字：chest_wood/_open、chest_iron/_open、chest_gold/_open、chest_forbid/_open、bloodaltar（4 帧）、bell/bell_ring
+- 以后的新素材都放 props2（props.png 已 3226px 高）
