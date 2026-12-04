@@ -34,6 +34,11 @@ canvas#c{position:absolute;inset:0;width:100vw;height:100vh;image-rendering:pixe
 #ov p{margin:0;font-size:15px;line-height:1.7;color:#c8b898;max-width:90vw}
 #ov button{font:inherit;font-size:20px;padding:10px 34px;background:#d8a030;color:#2a1608;border:none;box-shadow:inset 0 0 0 3px #5a3008,0 4px 0 #3a2008;cursor:pointer}
 .hide{display:none!important}
+#ov .ttl{font-size:clamp(44px,9vw,88px);letter-spacing:10px;margin:0;color:#ffd060;text-shadow:4px 4px 0 #3a1a00,0 0 24px rgba(255,180,60,.4)}
+#ov .sub{letter-spacing:8px;color:#a8c8ff;font-size:16px;margin:4px 0 28px}
+#ldbar{width:min(360px,70vw);height:8px;background:#1a1410;box-shadow:0 0 0 2px #000,inset 0 0 0 1px #5a4020}#ldbar i{display:block;height:100%;width:0;background:#ffd060;transition:width .2s}
+#tip{min-height:24px;color:#e8d8b8;font-size:16px;margin:16px 0 6px}#ov .keys{font-size:13px;color:#8a7a60;max-width:90vw}
+#go[disabled]{opacity:.5;cursor:default}
 #combo{position:absolute;right:18px;top:40%;z-index:3;text-align:right;color:#ffd060;text-shadow:3px 3px 0 #000;font-size:30px;line-height:1;pointer-events:none;opacity:0;transition:opacity .3s}
 #combo small{display:block;font-size:14px;color:#c8b898}#combo .bar{height:4px;background:#ffd060;margin-top:6px;margin-left:auto}
 #intro{position:absolute;inset:0;z-index:8;background:#060608;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;padding:20px;box-sizing:border-box}
@@ -68,18 +73,16 @@ body.touch .tb{display:flex}
 <button id="muteBtn" aria-label="静音切换" title="静音 / 取消静音 (N)"></button>
 <canvas id="fx2d" style="position:absolute;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2"></canvas><div id="combo"></div><div id="hud"><div id="bot"><div id="spl"></div><div id="hp"><i></i><span></span></div><div id="mp"><i></i><span></span></div></div><div id="info"></div><div id="time">0:00</div><div id="msg"></div><div id="bag"></div><div id="timeweather" style="position:absolute;right:12px;top:66px;font-size:12px;color:#c8d4e0;text-shadow:2px 2px #000"></div><div id="hint"></div><div id="arw"><i></i></div><div id="bar"><i></i></div><div id="chg" style="position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:18px;color:#a8d8ff;text-shadow:2px 2px 0 #000"></div><div id="hurt"></div></div>
 <div class="stk" id="sL"><i></i></div><div class="stk" id="sR"><i></i></div>
-<button class="tb" id="bDs" style="right:14px;top:45%">翻滚</button><button class="tb" id="bR2" style="right:84px;bottom:150px">右键</button><button class="tb" id="bQ" style="display:none;right:150px;bottom:110px">Q</button><button class="tb" id="bE" style="display:none;right:84px;bottom:80px">E</button><button class="tb" id="bI0" style="right:14px;bottom:220px">1</button><button class="tb" id="bI1" style="right:82px;bottom:220px">2</button><button class="tb" id="bI2" style="right:150px;bottom:220px">3</button><button class="tb" id="bPt" style="right:14px;top:calc(45% - 76px)">药水</button>
+<button class="tb" id="bDs" style="right:14px;top:45%">翻滚</button><button class="tb" id="bR2" style="right:84px;bottom:150px">右键</button><button class="tb" id="bQ" style="display:none;right:150px;bottom:110px">Q</button><button class="tb" id="bE" style="display:none;right:84px;bottom:80px">E</button><button class="tb" id="bI0" style="right:14px;bottom:220px">1</button><button class="tb" id="bI1" style="right:82px;bottom:220px">2</button><button class="tb" id="bI2" style="right:150px;bottom:220px">3</button><button class="tb" id="bPt" hidden style="right:14px;top:calc(45% - 76px)">药水</button>
 <div id="camp" class="hide"><h1 id="stnT">营地</h1><p id="stnD" style="margin:0;font-size:14px;color:#c8b898"></p><div class="gem" id="gem"></div><div id="ups"></div>
 <p style="margin:0;font-size:13px;color:#8a7a60;max-width:90vw">进荒野搜宝箱拿水晶，到蓝色光柱撤离才能带回来。倒下就全丢。</p>
 <button class="go" id="depart">整理完毕 · 出发</button><button class="go" id="stnX" style="background:#5a4a38;color:#e8d8b8">离开（Esc）</button></div>
 <div id="intro" class="hide"><div id="introTxt"></div><div id="nameBox" class="hide"><p style="margin:0 0 8px">你的名字？</p><input id="nm" maxlength="10" placeholder="旅人"></div><button id="introGo">继续</button><small style="color:#706050">Esc 跳过</small></div>
 <div id="loopFx"><div id="loopTxt"></div></div>
-<div id="ov"><h1>奥术轮回</h1>
-<p>你被困在游戏机里的奥术空间。打败荒野深处的魔王，才能回去。<br>
-电脑：WASD 移动，鼠标瞄准；左键、右键射击（按住蓄力三段）；1、2、3 道具；4 喝药；空格翻滚；F 互动；P 背包<br>
-手机：左半屏拖动移动；右半屏拖向一个方向，松手施法，按住不放蓄力；右键、Q/E 与道具使用屏幕按钮<br>
-瞄个大概方向就行，靠近的哥布林会自动修正命中<br>靠近宝箱自动开启；4 或「药水」按钮喝药；站进蓝色光柱撤离</p>
-<button id="go">开始</button></div>
+<div id="ov"><h1 class="ttl">奥术轮回</h1><div class="sub">ARCANE CYCLE</div>
+<div id="ldbar"><i></i></div><p id="tip">载入中…</p>
+<p class="keys">WASD 移动 · 左键/右键射击（按住蓄力三段）· 1/2/3 道具 · 空格翻滚 · F 互动 · P 背包</p>
+<button id="go" disabled>载入中…</button></div>
 <script type="module">
 import * as THREE from './lib/three.module.min.js';
 const $=id=>document.getElementById(id);
@@ -136,7 +139,7 @@ function woodTex(){return tex(16,16,(g)=>{fr(g,0,0,16,16,'#6a4628');for(let x=0;
 function hideTex(){return tex(16,16,(g)=>{fr(g,0,0,16,16,'#8a6a48');for(let i=0;i<10;i++)fr(g,RI(0,14),RI(0,14),2,1,PICK(['#7a5a3a','#9a7a56']));fr(g,0,7,16,1,'#5a3e24');fr(g,7,0,1,16,'#5a3e24');},true);}
 
 /* ============ 素材：主角（法杖）、哥布林、法球特效 ============ */
-const loadImg=src=>new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src;});
+const loadImg=src=>new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{try{ldTick();}catch(e){}r(i);};i.onerror=()=>r(null);i.src=src;});
 const getJSON=src=>fetch(src).then(r=>r.json()).catch(()=>null);
 function crop(img,x,y,w,h){const t=tex(w,h,g=>g.drawImage(img,x,y,w,h,0,0,w,h));return t;}
 const U=1.75/42;   // 1 像素 = 多少世界单位（主角待机约 42 像素高 ≈ 1.75）
@@ -919,14 +922,14 @@ const AUDIO=(()=>{
 })();
 
 /* ============ 局外：营地存档 ============ */
-const UPS=[{id:'dmg',n:'法杖淬炼',d:'法球伤害 +15%',c:l=>20+l*20,max:5},{id:'hp',n:'精灵护符',d:'生命上限 +20',c:l=>15+l*15,max:5},{id:'pot',n:'炼金台',d:'出发多带 1 瓶药水',c:l=>25+l*25,max:3}];
+const UPS=[{id:'dmg',n:'法杖淬炼',d:'法球伤害 +15%',c:l=>20+l*20,max:5},{id:'hp',n:'精灵护符',d:'生命上限 +20',c:l=>15+l*15,max:5},{id:'pot',n:'炼金台',d:'回血药水效果 +25%',_old:'出发多带 1 瓶药水',c:l=>25+l*25,max:3}];
 let META={gem:0,lv:{dmg:0,hp:0,pot:0},name:'',loop:1,seen:0};try{const m=JSON.parse(localStorage.getItem('wildmage')||'null');if(m&&m.lv)META=Object.assign(META,m);}catch(e){}
 const NAME=()=>META.name||'旅人';
 function saveMeta(){try{localStorage.setItem('wildmage',JSON.stringify(META));}catch(e){}}
 let STNOPEN=null;
 function openStation(st){if(st.id==='portal'&&!departure)planDeparture();STNOPEN=st;running=false;AUDIO.stopLoops();keys={};mouse.down=false;if(P)P.ch=-1;$('camp').classList.remove('hide');$('stnT').textContent=st.n;$('gem').textContent=`仓库水晶：${META.gem}`;
   const ids={staff:['dmg'],charm:['hp'],alch:['pot']}[st.id]||[];
-  $('stnD').textContent=st.id==='portal'?`这次：${TIMEWEATHER.weather[departure.weather].name} · ${TIMEWEATHER.periods[departure.tod0].name}出发。带上 ${1+META.lv.pot} 瓶药水和下面选好的法术、卷轴、道具，传送进荒野。搜宝箱，站进蓝色光柱撤离；倒下会丢掉背包。`:st.id==='store'?'带回来的水晶都存在这里。以后可以存放战利品。':st.txt;
+  $('stnD').textContent=st.id==='portal'?`这次：${TIMEWEATHER.weather[departure.weather].name} · ${TIMEWEATHER.periods[departure.tod0].name}出发。带上下面选好的法术、卷轴、道具，传送进荒野。搜宝箱，站进蓝色光柱撤离；倒下会丢掉背包。`:st.id==='store'?'带回来的水晶都存在这里。以后可以存放战利品。':st.txt;
   $('ups').innerHTML=UPS.filter(u=>ids.includes(u.id)).map(u=>{const l=META.lv[u.id]||0,c=u.c(l),mx=l>=u.max;return `<div class="up"><b>${u.n} Lv${l}</b>${u.d}<br><button data-u="${u.id}" ${mx||META.gem<c?'disabled':''}>${mx?'已满级':'升级 · '+c+' 水晶'}</button></div>`;}).join('');
   for(const b of $('ups').querySelectorAll('button'))b.onclick=()=>{const u=UPS.find(x=>x.id===b.dataset.u),l=META.lv[u.id]||0,c=u.c(l);if(META.gem<c||l>=u.max)return;META.gem-=c;META.lv[u.id]=l+1;AUDIO.sfx('upgrade');saveMeta();openStation(st);};
   $('depart').style.display=st.id==='portal'?'':'none';
@@ -1061,7 +1064,7 @@ function homeProj(b,dt){if(!b.o.home)return;let nb=null,nd=10;for(const e of Z)i
 function useItem(i){syncSpells();const it=P.loadout.items?.[i],c=CFG.items[it?.id];if(PAUSE||BAG_SYS.open||!running||!c||it.n<=0||P.hp<=0||P.recall)return;it.n--;if(it.id==='shield'){P.inv=Math.max(P.inv,c.duration);fxSpr('frost_nova',P.x,.5,P.z,c.r*2,.4,EL.water.c);area(P.x,P.z,c.r,0,c.kb,{noStack:1});}if(it.id==='bomb'){const [x,z]=aimPoint(13);fxSpr('fireball',x,2,z,2,c.delay);later(c.delay,()=>{fxSpr('fire_impact',x,.7,z,c.r*2,.5);area(x,z,c.r,c.dmg,c.kb,{el:'fire',st:60});});}if(it.id==='recall'){P.recall={t:0,hp:P.hp};P.ch=-1;say('回城读条：10 秒，受伤会中断');}}
 function spellTick(dt){syncSpells();if(P.ch>=0){const m=P.slots[P.chSlot].m;if(P.ch>=CHG*Math.pow(.8,m.chargeFast||0)+CFG.hold+(m.holdLong||0))release(P.chSlot);}if(P.recall){if(P.hp<P.recall.hp){P.recall=null;say('回城被伤害打断');}else if((P.recall.t+=dt)>=CFG.items.recall.duration){P.recall=null;extract();}}}
 function drawBar(){syncSpells();$('spl').innerHTML=[0,1,2].map(i=>{const it=P.loadout.items?.[i],c=CFG.items[it?.id];return `<div class="sk"><kbd>${i+1}</kbd><b>${c?.icon||'—'} ${it?.n||0}</b><small>${c?.n||'空'}</small></div>`;}).join('');}
-addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))return;if(e.code==='KeyN'&&!e.repeat){AUDIO.toggleMute();return;}if(BAG_SYS.onKeyDown(e))return;if(e.code==='Escape'&&STNOPEN){closeStation();return;}if(e.code==='KeyF'&&running){const st=nearStation();if(st){openStation(st);return;}}keys[e.code]=1;if(!running||PAUSE||BAG_SYS.open||e.repeat)return;if(e.code==='Space'){e.preventDefault();dash();}if(e.code==='Digit4')drink();if(/^Digit[123]$/.test(e.code))useItem(+e.code.slice(-1)-1);});
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))return;if(e.code==='KeyN'&&!e.repeat){AUDIO.toggleMute();return;}if(BAG_SYS.onKeyDown(e))return;if(e.code==='Escape'&&STNOPEN){closeStation();return;}if(e.code==='KeyF'&&running){const st=nearStation();if(st){openStation(st);return;}}keys[e.code]=1;if(!running||PAUSE||BAG_SYS.open||e.repeat)return;if(e.code==='Space'){e.preventDefault();dash();}if(/^Digit[123]$/.test(e.code))useItem(+e.code.slice(-1)-1);});
 addEventListener('keyup',e=>keys[e.code]=0);cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});cv.addEventListener('mousedown',e=>{if(e.button===0||e.button===2){mouse.x=e.clientX;mouse.y=e.clientY;beginCharge(e.button===2?1:0);}});addEventListener('mouseup',e=>{if(running&&(e.button===0||e.button===2))release(e.button===2?1:0);});cv.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('blur',()=>{keys={};stickL=stickR=null;if(P)P.ch=-1;});
 const stkEl={L:$('sL'),R:$('sR')};cv.addEventListener('touchstart',e=>{for(const t of e.changedTouches){const s={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY};if(t.clientX<innerWidth/2&&!stickL)stickL=s;else if(!stickR){stickR=s;beginCharge(0);}}e.preventDefault();},{passive:false});cv.addEventListener('touchmove',e=>{for(const t of e.changedTouches)for(const s of [stickL,stickR])if(s&&s.id===t.identifier){s.x=t.clientX;s.y=t.clientY;}e.preventDefault();},{passive:false});const tend=e=>{for(const t of e.changedTouches){if(stickL?.id===t.identifier)stickL=null;if(stickR?.id===t.identifier){const dx=t.clientX-stickR.ox,dy=t.clientY-stickR.oy;if(Math.hypot(dx,dy)>10)P.aim=Math.atan2(dy,dx);stickR=null;if(running)release(0);}}};cv.addEventListener('touchend',tend);cv.addEventListener('touchcancel',()=>{stickL=stickR=null;P.ch=-1;});
 $('bR2').addEventListener('pointerdown',e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);beginCharge(1);});$('bR2').addEventListener('pointerup',()=>release(1));$('bR2').addEventListener('pointercancel',()=>{P.ch=-1;});$('bDs').onclick=()=>running&&dash();$('bQ').onclick=()=>running&&castFunc(2);$('bE').onclick=()=>running&&castFunc(3);$('bPt').onclick=()=>running&&drink();for(let i=0;i<3;i++)$('bI'+i).onclick=()=>useItem(i);
@@ -1090,9 +1093,11 @@ const RINGS=[];
 /* 水晶碎片：小怪掉落，会被吸到身边 */
 const GEMT=(()=>{const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');g.fillStyle='#2a6ad8';g.fillRect(2,1,4,6);g.fillRect(1,2,6,4);g.fillStyle='#8ad8ff';g.fillRect(3,2,2,3);g.fillStyle='#fff';g.fillRect(3,2,1,1);const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;})();
 function dropGem(x,z,v){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:GEMT,transparent:true}));s.center.set(.5,0);s.scale.set(.42,.42,1);s.position.set(x,0,z);scene.add(s);const a=R(0,6.28),sp=R(1.5,3.5);DROPS.push({x,z,t:30,s,gem:v,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,h:0,vh:R(3,5)});}
+function dropVial(x,z){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:FXA.vial,transparent:true}));s.center.set(.5,0);s.scale.set(.55,.55*(FXA.vial?.image.height/FXA.vial?.image.width||1.4),1);s.position.set(x,0,z);scene.add(s);const a=R(0,6.28);DROPS.push({x,z,t:25,s,vx:Math.cos(a)*2,vz:Math.sin(a)*2,h:0,vh:3});}
+const vialHeal=()=>Math.round(30*(1+.25*(META.lv.pot||0))*(P.g?.potMul??1));
 function kill(z){P.kills++;z.dieT=0;comboHit();{const a=z.lastA??R(0,6.28),sp=z.k==='gob_boar'?3:R(6,10);z.fly={vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,h:0,vh:z.k==='gob_boar'?2:R(5,8),rot:0,vr:R(8,14)*(Math.random()<.5?-1:1)};}
   if(MODE==='wild'){const gc=Math.random()<.22+Math.min(.4,(S.combo||0)/250);if(gc)dropGem(z.x,z.z,1+((S.combo||0)>=50?1:0));if(z.k==='gob_boar')for(let i=0;i<4;i++)dropGem(z.x,z.z,1);BAG_SYS.onKill(z);}AUDIO.sfx(z.k==='gob_boar'?'boar_die':'gob_die');const g=groundCtx,k=GT;g.fillStyle='rgba(60,90,30,.6)';for(let i=0;i<5;i++)g.fillRect((z.x+R(-.4,.4))*k|0,(z.z+R(-.3,.3))*k|0,RI(1,2),1);groundTex.needsUpdate=true;
-  if(Math.random()<(z.k==='gob_boar'?.7:.07)){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:FXA.vial,transparent:true}));s.center.set(.5,0);s.scale.set(.55,.55*(FXA.vial?.image.height/FXA.vial?.image.width||1.4),1);s.position.set(z.x,0,z.z);scene.add(s);DROPS.push({x:z.x,z:z.z,t:20,s,vx:0,vz:0,h:0,vh:3});}}
+  if(Math.random()<(z.k==='gob_boar'?.7:.07)){dropVial(z.x,z.z);}if(0){const s=null;DROPS.push({x:z.x,z:z.z,t:20,s,vx:0,vz:0,h:0,vh:3});}}
 
 /* ============ 主循环 ============ */
 let last=0;
@@ -1139,7 +1144,7 @@ function update(dt){
   for(const z of Z)if(z.hp<=0&&z.dieT>2.2)dropActor(z.a);Z=Z.filter(z=>z.hp>0||z.dieT<=2.2);
   if(S.comboT>0&&(S.comboT-=dt)<=0)S.combo=0;
   for(const g of RINGS){g.t+=dt;const k=1+g.t*9;g.m.scale.set(k,k,k);g.m.material.opacity=Math.max(0,1-g.t/.7);if(g.t>.7)scene.remove(g.m);}for(let i=RINGS.length-1;i>=0;i--)if(RINGS[i].t>.7)RINGS.splice(i,1);
-  for(const c of CH){if(c.open)continue;if(Math.hypot(c.x-P.x,c.z-P.z)<1.3){c.p+=dt;if(c.p>=.8){c.open=true;AUDIO.sfx(c.big?'chest_big':'chest_open');if(c.spr){const fr=PROP.chest_open[0],h=c.k*fr.h/PROP.chest[0].h;c.spr.material.map=fr.t;c.spr.scale.set(h*fr.w/fr.h,h,1);}else{c.lid.rotation.x=-1.1;c.lid.position.z=-.2;}const g=c.big?RI(30,50):RI(8,16);P.bag+=g;say(`+${g} 水晶`);if(Math.random()<(c.big?.8:.25)){P.pot++;say(`+${g} 水晶　+1 药水`);}BAG_SYS.onChest(c);for(let i=0;i<(c.big?8:3);i++)spawn();}}else c.p=Math.max(0,c.p-dt);}
+  for(const c of CH){if(c.open)continue;if(Math.hypot(c.x-P.x,c.z-P.z)<1.3){c.p+=dt;if(c.p>=.8){c.open=true;AUDIO.sfx(c.big?'chest_big':'chest_open');if(c.spr){const fr=PROP.chest_open[0],h=c.k*fr.h/PROP.chest[0].h;c.spr.material.map=fr.t;c.spr.scale.set(h*fr.w/fr.h,h,1);}else{c.lid.rotation.x=-1.1;c.lid.position.z=-.2;}const g=c.big?RI(30,50):RI(8,16);P.bag+=g;say(`+${g} 水晶`);if(Math.random()<(c.big?.8:.3))dropVial(c.x,c.z);BAG_SYS.onChest(c);for(let i=0;i<(c.big?8:3);i++)spawn();}}else c.p=Math.max(0,c.p-dt);}
   if(MODE==='wild'&&Math.hypot(EX.x-P.x,EX.z-P.z)<1.6&&P.hp>0){P.ex+=dt;AUDIO.updateExtract(P.ex/6,true);if(P.ex>=6)return extract();}else{P.ex=0;AUDIO.updateExtract(0,false);}
   EX.beam.material.opacity=.22+Math.sin(S.t*4)*.08;
   if(MODE==='wild'&&S.t>=S.T&&!S.rage){S.rage=1;AUDIO.sfx('rage_alarm');AUDIO.playBgm('rage');say('天黑了，哥布林狂暴！快撤离！');}if(S.rage){S.spawnT+=dt*4;}
@@ -1147,7 +1152,7 @@ function update(dt){
     if(d.mag||(dist<3.6&&d.h<=0&&d.age>.35&&(!d.rune||BAG_SYS.hasSpace()))){d.mag=1;const sp=Math.min(22,(d.msp=(d.msp||4)+dt*30));d.x+=dx/dist*sp*dt;d.z+=dz/dist*sp*dt;d.h=Math.max(d.h,.4);}
     else{d.age=(d.age||0)+dt;d.x+=(d.vx||0)*dt;d.z+=(d.vz||0)*dt;d.vx*=.9;d.vz*=.9;if(d.vh!==undefined){d.vh-=14*dt;d.h=Math.max(0,(d.h||0)+d.vh*dt);if(d.h===0)d.vh=0;}}
     d.s.position.set(d.x,(d.h||0)+(d.mag?0:Math.abs(Math.sin(S.t*3+d.x))*.08),d.z);
-    if(dist<.6){if(!BAG_SYS.onDropPick(d)){d.t=0;if(d.gem){P.bag+=d.gem;AUDIO.sfx('pick_sp');dmgNumTxt(P.x,P.z,'+'+d.gem,'#8ad8ff');}else{P.hp=Math.min(P.mhp,P.hp+30);AUDIO.sfx('drink');say('+30 生命');}}}if(d.t<=0)scene.remove(d.s);}DROPS=DROPS.filter(d=>d.t>0);
+    if(dist<.6){if(!BAG_SYS.onDropPick(d)){d.t=0;if(d.gem){P.bag+=d.gem;AUDIO.sfx('pick_sp');dmgNumTxt(P.x,P.z,'+'+d.gem,'#8ad8ff');}else{const h=vialHeal();P.hp=Math.min(P.mhp,P.hp+h);AUDIO.sfx('drink');dmgNumTxt(P.x,P.z,'+'+h,'#ff8080');}}}if(d.t<=0)scene.remove(d.s);}DROPS=DROPS.filter(d=>d.t>0);
   for(const f of FX){f.t+=dt;f.s.material.map=FXA[f.anim][Math.min(3,f.t/f.T*4|0)];f.s.material.opacity=Math.min(1,(f.T-f.t)/f.T*3);if(f.t>=f.T)scene.remove(f.s);}FX=FX.filter(f=>f.t<f.T);
   if(typeof tickAltars==='function')tickAltars(dt);
 }
@@ -1178,8 +1183,10 @@ function draw(dt){
   for(const z of Z){const G=GOB[z.k];let n;if(z.hp<=0)n=z.dieT<.25?'fall':'down';else if(z.hit>0)n='hurt';else if(z.atkT>0)n=z.atkT>.18?'windup':'strike';else{const wn=Object.keys(G).filter(k=>/^walk\d$/.test(k)).length;n='walk'+((z.ph|0)%wn);}
     setFrame(z.a,G[n]||G.idle0,P.x<z.x);let fy=0;if(z.fly){const f=z.fly;if(f.h>0||f.vh>0){f.vh-=20*dt;f.h=Math.max(0,f.h+f.vh*dt);z.x+=f.vx*dt;z.z+=f.vz*dt;f.vx*=.97;f.vz*=.97;f.rot+=f.vr*dt;if(f.h===0){f.vh=Math.abs(f.vh)>3?-f.vh*.35:0;f.vr*=.4;}}fy=f.h;z.a.s.material.rotation=f.rot;}if(z.jit>0)z.jit-=dt;z.a.s.position.set(z.x+(z.jit>0?R(-.06,.06):0),fy,z.z);z.a.sh.position.set(z.x,.02,z.z);if(z.flash>0){z.flash-=dt;z.a.s.material.color.setRGB(5,5,5);}else z.a.s.material.color.set(z.hit>0?'#ff9090':z.frzT>0?'#90c8ff':z.slowT>0?'#c8e4ff':'#ffffff');z.a.s.material.opacity=z.hp<=0?Math.max(0,1-(z.dieT-1.5)/.7):1;}
   // 镜头
-  look.set(P.x+Math.cos(P.aim)*1.5,0,P.z+Math.sin(P.aim)*1.2);const sh=S.shake;S.shake*=.85;
-  camera.position.lerp(tmpV.copy(look).addScaledVector(camOff,camK).add(new THREE.Vector3(R(-sh,sh),R(-sh,sh),0)),Math.min(1,dt*6));camera.lookAt(camera.position.x,0,camera.position.z-camOff.z*camK);
+  // 镜头只跟主角，不再随瞄准方向摆动；位置按渲染像素对齐，避免像素画面跟随时闪烁（减少头晕）
+  look.set(P.x,0,P.z);const sh=S.shake;S.shake*=.85;
+  camera.position.lerp(tmpV.copy(look).addScaledVector(camOff,camK).add(new THREE.Vector3(R(-sh,sh),R(-sh,sh),0)),Math.min(1,dt*10));
+  {const dist=camOff.length()*camK,upp=2*dist*Math.tan(camera.fov*Math.PI/360)/Math.max(1,renderer.domElement.height);camera.position.x=Math.round(camera.position.x/upp)*upp;camera.position.z=Math.round(camera.position.z/upp)*upp;}camera.lookAt(camera.position.x,0,camera.position.z-camOff.z*camK);
   drawTimeWeather();
   const near=fires.map((p,i)=>[i,(p[0]-P.x)**2+(p[1]-P.z)**2]).sort((a,b)=>a[1]-b[1]);FIREL.forEach((l,k)=>{const n=near[k];if(n){l.position.set(fires[n[0]][0],1.2,fires[n[0]][1]);l.intensity=(STY?20:11)+Math.sin(S.t*17+k)*2+Math.sin(S.t*7.3)*2;}else l.intensity=0;});
   fireSprites.forEach(s=>{if(s.userData.fs)s.material.map=s.userData.fs[(S.t*10|0)%3];});
@@ -1194,11 +1201,11 @@ function draw(dt){
 
 /* ===== [调试] 开始：网址带 ?debug 时显示，按 ` 键开关 ===== */
 const DEBUG=/[?&]debug/.test(location.search);
-if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText='position:absolute;left:8px;top:60px;z-index:9;width:230px;max-height:80vh;overflow:auto;padding:8px;background:rgba(8,6,14,.92);border:1px solid #6a4a22;font-size:12px;color:#e8d8b8;line-height:1.5';document.body.appendChild(box);
+if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText='position:absolute;left:8px;top:60px;z-index:9;width:auto;max-width:240px;max-height:80vh;overflow:auto;padding:8px;background:rgba(8,6,14,.92);border:1px solid #6a4a22;font-size:12px;color:#e8d8b8;line-height:1.5';document.body.appendChild(box);
   const W=()=>window.__w;let god=false;
   const row=(t,html)=>`<div style="margin:4px 0"><b style="color:#ffd060;font-weight:normal">${t}</b><br>${html}</div>`;
   const btn=(id,t)=>`<button data-d="${id}" style="font:inherit;margin:2px;padding:2px 6px;background:#3a2c1c;color:#ffe0a0;border:1px solid #6a4a22;cursor:pointer">${t}</button>`;
-  box.innerHTML='<div style="color:#a8d8ff">调试（` 键隐藏）</div>'+
+  box.innerHTML='<div id="dbgh" style="color:#a8d8ff;cursor:move;user-select:none;padding:2px 0">调试 ▾（拖动移动 · 点击收起 · ` 键隐藏）</div><div id="dbgb">'+
     row('天气',['clear','mist','rain'].map(w=>btn('w:'+w,TIMEWEATHER.weather[w].name)).join(''))+
     row('时段',TIMEWEATHER.periods.map((p,i)=>btn('t:'+i,p.name)).join(''))+
     row('时间',btn('time:300','跳到 5 分')+btn('time:590','快天黑')+btn('time:601','狂暴'))+
@@ -1206,7 +1213,13 @@ if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText
     row('资源',btn('gem','+500 水晶')+btn('cu','+500 铜币')+btn('rune1','随机祝福')+btn('rune3','随机史诗祝福'))+
     row('怪物',btn('pack','刷一群')+btn('elite','刷精英')+btn('killall','清屏')+btn('peace','怪物不动 开/关'))+
     row('传送',btn('tpx','撤离点')+btn('tpa','最近祭坛')+btn('tpc','最近营地')+btn('tpch','最近宝箱'))+
-    row('其他',btn('edge','描边 开/关')+btn('resetsave','清空存档并刷新'))+'<div id="dbgfps" style="color:#807060"></div>';
+    row('其他',btn('edge','描边 开/关')+btn('resetsave','清空存档并刷新'))+'</div><div id="dbgfps" style="color:#807060"></div>';
+  {const h=box.querySelector('#dbgh'),bd=box.querySelector('#dbgb');let dr=null,moved=false;try{const sv=JSON.parse(localStorage.getItem('ac_dbg')||'null');if(sv){box.style.left=sv.x+'px';box.style.top=sv.y+'px';if(sv.c)bd.style.display='none';}}catch(e){}
+   const save=()=>{try{localStorage.setItem('ac_dbg',JSON.stringify({x:box.offsetLeft,y:box.offsetTop,c:bd.style.display==='none'}));}catch(e){}};
+   h.addEventListener('pointerdown',e=>{dr={x:e.clientX-box.offsetLeft,y:e.clientY-box.offsetTop,sx:e.clientX,sy:e.clientY};moved=false;h.setPointerCapture(e.pointerId);e.stopPropagation();});
+   h.addEventListener('pointermove',e=>{if(!dr)return;if(Math.hypot(e.clientX-dr.sx,e.clientY-dr.sy)>4)moved=true;if(moved){box.style.left=Math.max(0,Math.min(innerWidth-60,e.clientX-dr.x))+'px';box.style.top=Math.max(0,Math.min(innerHeight-24,e.clientY-dr.y))+'px';}});
+   h.addEventListener('pointerup',()=>{if(!dr)return;if(!moved){const c=bd.style.display==='none';bd.style.display=c?'':'none';h.firstChild.textContent=c?'调试 ▾（拖动移动 · 点击收起 · ` 键隐藏）':'调试 ▸';}dr=null;save();});
+   if(bd.style.display==='none')h.firstChild.textContent='调试 ▸';}
   let fps=0,fc=0,ft=0,peace=false,mpInf=false;
   addEventListener('keydown',e=>{if(e.code==='Backquote')box.style.display=box.style.display==='none'?'':'none';});
   const near=(arr)=>{let b=null,bd=1e9;for(const o of arr){const d=Math.hypot(o.x-P.x,o.z-P.z);if(d<bd&&d>1.5){bd=d;b=o;}}return b;};
@@ -1235,6 +1248,9 @@ function introEnd(){META.name=($('nm').value||'').trim().slice(0,10);META.seen=1
 $('introGo').onclick=introStep;
 addEventListener('keydown',e=>{if($('intro').classList.contains('hide'))return;if(e.code==='Escape')introEnd();else if(e.code==='Enter'||(e.code==='Space'&&document.activeElement!==$('nm')))introStep();});
 $('go').onclick=()=>{if(!HERO)return;AUDIO.init();if(!META.seen){$('ov').classList.add('hide');$('intro').classList.remove('hide');introI=0;introStep();return;}enterCamp();};
+const TIPS=['提示：按住左键或右键蓄力，松手放出更强的形态，最多三段。','提示：打败祭坛周围的守卫，按 F 领取祝福。','提示：站进蓝色光柱 6 秒即可撤离，倒下会丢掉背包。','提示：安全箱里的东西倒下也能带走。','提示：施法的声音会引来附近的哥布林。','提示：潮湿的敌人挨雷，伤害翻倍。','提示：寒冷的敌人挨火，会被融化。','提示：天黑之后哥布林会狂暴，记得早点撤离。'];
+let tipI=Math.random()*TIPS.length|0;const tipT=setInterval(()=>{const t=$('tip');if(t&&!$('go').disabled){t.textContent=TIPS[tipI++%TIPS.length];}},3500);
+let LDN=0;const LDT=24;function ldTick(){LDN++;const i=$('ldbar')?.firstChild;if(i)i.style.width=Math.min(100,LDN/LDT*100)+'%';}
 $('go').textContent='载入中…';
 /* ===== [背包] 开始 ===== */
 const BAG_SYS=(()=>{
@@ -1924,7 +1940,7 @@ const BAG_SYS=(()=>{
     }
     bagBtn.classList.toggle('hide',!running);
     const cnt=P&&P._bag?P._bag.filter(Boolean).length:0;
-    return `背包水晶 ${P.bag} · <span style="color:#e8a060">铜币 ${P.copper||0}</span><br>药水 ${P.pot}（4）· 背包 ${cnt}/16（P）`;
+    return `背包水晶 ${P.bag} · <span style="color:#e8a060">铜币 ${P.copper||0}</span><br>背包 ${cnt}/16（P）`;
   }
 
   return {
@@ -1935,7 +1951,7 @@ const BAG_SYS=(()=>{
   };
 })();
 /* ===== [背包] 结束 ===== */
-loadArt().then(()=>{$('go').textContent='进入营地';reset();camera.position.set(P.x,30,P.z+15);});
+loadArt().then(()=>{const gb=$('go');gb.disabled=false;gb.textContent='进入营地';$('ldbar').firstChild.style.width='100%';$('tip').textContent=TIPS[tipI++%TIPS.length];reset();camera.position.set(P.x,30,P.z+15);});
 requestAnimationFrame(loop);
 window.__w={get S(){return S},get P(){return P},get Z(){return Z},get M(){return META},get C(){return camps},A:AUDIO,SFX,MUSIC};
 
