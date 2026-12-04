@@ -68,7 +68,7 @@ body.touch .tb{display:flex}
 <button id="muteBtn" aria-label="静音切换" title="静音 / 取消静音 (N)"></button>
 <canvas id="fx2d" style="position:absolute;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2"></canvas><div id="combo"></div><div id="hud"><div id="bot"><div id="spl"></div><div id="hp"><i></i><span></span></div><div id="mp"><i></i><span></span></div></div><div id="info"></div><div id="time">0:00</div><div id="msg"></div><div id="bag"></div><div id="timeweather" style="position:absolute;right:12px;top:66px;font-size:12px;color:#c8d4e0;text-shadow:2px 2px #000"></div><div id="hint"></div><div id="arw"><i></i></div><div id="bar"><i></i></div><div id="chg" style="position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:18px;color:#a8d8ff;text-shadow:2px 2px 0 #000"></div><div id="hurt"></div></div>
 <div class="stk" id="sL"><i></i></div><div class="stk" id="sR"><i></i></div>
-<button class="tb" id="bDs" style="right:14px;top:45%">翻滚</button><button class="tb" id="bR2" style="right:84px;bottom:150px">右键</button><button class="tb" id="bQ" style="right:150px;bottom:110px">Q</button><button class="tb" id="bE" style="right:84px;bottom:80px">E</button><button class="tb" id="bI0" style="right:14px;bottom:220px">1</button><button class="tb" id="bI1" style="right:82px;bottom:220px">2</button><button class="tb" id="bI2" style="right:150px;bottom:220px">3</button><button class="tb" id="bPt" style="right:14px;top:calc(45% - 76px)">药水</button>
+<button class="tb" id="bDs" style="right:14px;top:45%">翻滚</button><button class="tb" id="bR2" style="right:84px;bottom:150px">右键</button><button class="tb" id="bQ" style="display:none;right:150px;bottom:110px">Q</button><button class="tb" id="bE" style="display:none;right:84px;bottom:80px">E</button><button class="tb" id="bI0" style="right:14px;bottom:220px">1</button><button class="tb" id="bI1" style="right:82px;bottom:220px">2</button><button class="tb" id="bI2" style="right:150px;bottom:220px">3</button><button class="tb" id="bPt" style="right:14px;top:calc(45% - 76px)">药水</button>
 <div id="camp" class="hide"><h1 id="stnT">营地</h1><p id="stnD" style="margin:0;font-size:14px;color:#c8b898"></p><div class="gem" id="gem"></div><div id="ups"></div>
 <p style="margin:0;font-size:13px;color:#8a7a60;max-width:90vw">进荒野搜宝箱拿水晶，到蓝色光柱撤离才能带回来。倒下就全丢。</p>
 <button class="go" id="depart">整理完毕 · 出发</button><button class="go" id="stnX" style="background:#5a4a38;color:#e8d8b8">离开（Esc）</button></div>
@@ -76,7 +76,7 @@ body.touch .tb{display:flex}
 <div id="loopFx"><div id="loopTxt"></div></div>
 <div id="ov"><h1>奥术轮回</h1>
 <p>你被困在游戏机里的奥术空间。打败荒野深处的魔王，才能回去。<br>
-电脑：WASD 移动，鼠标瞄准；左键、右键射击（按住蓄力三段）；Q、E 功能法术；1、2、3 道具；4 喝药；空格翻滚；F 互动；P 背包<br>
+电脑：WASD 移动，鼠标瞄准；左键、右键射击（按住蓄力三段）；1、2、3 道具；4 喝药；空格翻滚；F 互动；P 背包<br>
 手机：左半屏拖动移动；右半屏拖向一个方向，松手施法，按住不放蓄力；右键、Q/E 与道具使用屏幕按钮<br>
 瞄个大概方向就行，靠近的哥布林会自动修正命中<br>靠近宝箱自动开启；4 或「药水」按钮喝药；站进蓝色光柱撤离</p>
 <button id="go">开始</button></div>
@@ -1060,8 +1060,8 @@ function tickZones(dt){for(const q of ZONES){q.t+=dt;q.m.material.map=FXA[q.anim
 function homeProj(b,dt){if(!b.o.home)return;let nb=null,nd=10;for(const e of Z)if(e.hp>0&&!b.hitSet.has(e)){const d=Math.hypot(e.x-b.x,e.z-b.z);if(d<nd){nd=d;nb=e;}}if(!nb)return;const sp=Math.hypot(b.vx,b.vz),cur=Math.atan2(b.vz,b.vx),da=Math.atan2(Math.sin(Math.atan2(nb.z-b.z,nb.x-b.x)-cur),Math.cos(Math.atan2(nb.z-b.z,nb.x-b.x)-cur)),a=cur+da*Math.min(1,dt*(3+2*b.o.home));b.vx=Math.cos(a)*sp;b.vz=Math.sin(a)*sp;}
 function useItem(i){syncSpells();const it=P.loadout.items?.[i],c=CFG.items[it?.id];if(PAUSE||BAG_SYS.open||!running||!c||it.n<=0||P.hp<=0||P.recall)return;it.n--;if(it.id==='shield'){P.inv=Math.max(P.inv,c.duration);fxSpr('frost_nova',P.x,.5,P.z,c.r*2,.4,EL.water.c);area(P.x,P.z,c.r,0,c.kb,{noStack:1});}if(it.id==='bomb'){const [x,z]=aimPoint(13);fxSpr('fireball',x,2,z,2,c.delay);later(c.delay,()=>{fxSpr('fire_impact',x,.7,z,c.r*2,.5);area(x,z,c.r,c.dmg,c.kb,{el:'fire',st:60});});}if(it.id==='recall'){P.recall={t:0,hp:P.hp};P.ch=-1;say('回城读条：10 秒，受伤会中断');}}
 function spellTick(dt){syncSpells();if(P.ch>=0){const m=P.slots[P.chSlot].m;if(P.ch>=CHG*Math.pow(.8,m.chargeFast||0)+CFG.hold+(m.holdLong||0))release(P.chSlot);}if(P.recall){if(P.hp<P.recall.hp){P.recall=null;say('回城被伤害打断');}else if((P.recall.t+=dt)>=CFG.items.recall.duration){P.recall=null;extract();}}}
-function drawBar(){syncSpells();$('spl').innerHTML=P.slots.map((sl,i)=>{const c=EL[sl.el].c,cd=i<2?0:sl.cdT/(CFG.scrolls[sl.id]?.cd||1);return `<div class="sk" style="border-color:${c}"><i style="height:${Math.max(0,cd)*100}%"></i><kbd>${SLOTKEY[i]}</kbd><b style="color:${c}">${SPELLS[sl.id]?.n||'空卷轴位'}</b><small>${i<2?EL[sl.el].n:sl.cdT>0?sl.cdT.toFixed(1)+'秒':'就绪'}</small></div>`;}).join('')+[0,1,2].map(i=>{const it=P.loadout.items?.[i],c=CFG.items[it?.id];return `<div class="sk"><kbd>${i+1}</kbd><b>${c?.icon||'—'} ${it?.n||0}</b><small>${c?.n||'空'}</small></div>`;}).join('');}
-addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))return;if(e.code==='KeyN'&&!e.repeat){AUDIO.toggleMute();return;}if(BAG_SYS.onKeyDown(e))return;if(e.code==='Escape'&&STNOPEN){closeStation();return;}if(e.code==='KeyF'&&running){const st=nearStation();if(st){openStation(st);return;}}keys[e.code]=1;if(!running||PAUSE||BAG_SYS.open||e.repeat)return;if(e.code==='Space'){e.preventDefault();dash();}if(e.code==='Digit4')drink();if(e.code==='KeyQ')castFunc(2);if(e.code==='KeyE')castFunc(3);if(/^Digit[123]$/.test(e.code))useItem(+e.code.slice(-1)-1);});
+function drawBar(){syncSpells();$('spl').innerHTML=[0,1,2].map(i=>{const it=P.loadout.items?.[i],c=CFG.items[it?.id];return `<div class="sk"><kbd>${i+1}</kbd><b>${c?.icon||'—'} ${it?.n||0}</b><small>${c?.n||'空'}</small></div>`;}).join('');}
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))return;if(e.code==='KeyN'&&!e.repeat){AUDIO.toggleMute();return;}if(BAG_SYS.onKeyDown(e))return;if(e.code==='Escape'&&STNOPEN){closeStation();return;}if(e.code==='KeyF'&&running){const st=nearStation();if(st){openStation(st);return;}}keys[e.code]=1;if(!running||PAUSE||BAG_SYS.open||e.repeat)return;if(e.code==='Space'){e.preventDefault();dash();}if(e.code==='Digit4')drink();if(/^Digit[123]$/.test(e.code))useItem(+e.code.slice(-1)-1);});
 addEventListener('keyup',e=>keys[e.code]=0);cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});cv.addEventListener('mousedown',e=>{if(e.button===0||e.button===2){mouse.x=e.clientX;mouse.y=e.clientY;beginCharge(e.button===2?1:0);}});addEventListener('mouseup',e=>{if(running&&(e.button===0||e.button===2))release(e.button===2?1:0);});cv.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('blur',()=>{keys={};stickL=stickR=null;if(P)P.ch=-1;});
 const stkEl={L:$('sL'),R:$('sR')};cv.addEventListener('touchstart',e=>{for(const t of e.changedTouches){const s={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY};if(t.clientX<innerWidth/2&&!stickL)stickL=s;else if(!stickR){stickR=s;beginCharge(0);}}e.preventDefault();},{passive:false});cv.addEventListener('touchmove',e=>{for(const t of e.changedTouches)for(const s of [stickL,stickR])if(s&&s.id===t.identifier){s.x=t.clientX;s.y=t.clientY;}e.preventDefault();},{passive:false});const tend=e=>{for(const t of e.changedTouches){if(stickL?.id===t.identifier)stickL=null;if(stickR?.id===t.identifier){const dx=t.clientX-stickR.ox,dy=t.clientY-stickR.oy;if(Math.hypot(dx,dy)>10)P.aim=Math.atan2(dy,dx);stickR=null;if(running)release(0);}}};cv.addEventListener('touchend',tend);cv.addEventListener('touchcancel',()=>{stickL=stickR=null;P.ch=-1;});
 $('bR2').addEventListener('pointerdown',e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);beginCharge(1);});$('bR2').addEventListener('pointerup',()=>release(1));$('bR2').addEventListener('pointercancel',()=>{P.ch=-1;});$('bDs').onclick=()=>running&&dash();$('bQ').onclick=()=>running&&castFunc(2);$('bE').onclick=()=>running&&castFunc(3);$('bPt').onclick=()=>running&&drink();for(let i=0;i<3;i++)$('bI'+i).onclick=()=>useItem(i);
@@ -1798,11 +1798,6 @@ const BAG_SYS=(()=>{
         <div class="dp-row"><span style="width:44px;color:#a09078">右键</span>${elPickHtml(1)}</div>
       </div>
       <div class="dp-sec">
-        <h4>携带卷轴（Q / E，出发时从仓库扣除）</h4>
-        <div class="dp-row"><span style="width:44px;color:#a09078">Q 键</span>${scPickHtml(0)}</div>
-        <div class="dp-row"><span style="width:44px;color:#a09078">E 键</span>${scPickHtml(1)}</div>
-      </div>
-      <div class="dp-sec">
         <h4>携带道具（1 / 2 / 3，出发时从仓库扣除）</h4>
         <div class="dp-row">${itPickHtml}</div>
       </div>
@@ -1829,7 +1824,7 @@ const BAG_SYS=(()=>{
 
   function commitDepart(){
     syncDepartLimits();
-    const scrolls=departSel.scrolls.slice();
+    const scrolls=[null,null];// Q/E 已取消
     for(const k of scrolls){
       if(k&&(META.stash.scrolls[k]||0)>0)META.stash.scrolls[k]--;
     }
