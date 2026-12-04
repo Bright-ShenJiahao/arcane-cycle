@@ -102,6 +102,18 @@ const GRAD=(()=>{const d=new Uint8Array([60,120,190,255]);const t=new THREE.Data
 const LAM=o=>STY?new THREE.MeshToonMaterial({...o,gradientMap:GRAD}):new THREE.MeshLambertMaterial(o);
 /* 薄雾：镜头附近飘动的雾团（只在薄雾天出现） */
 let MISTP=null,MISTW=null;
+// 营地云海：森林外圈的云，只在营地出现
+let CLOUDS=null;const CLW=new THREE.Color('#f6f4ff'),CLT=new THREE.Color(),CLF=new THREE.Color('#6f7fa8');
+function cloudTick(dt){const on=MODE==='camp';if(!CLOUDS){if(!on)return;CLOUDS=new THREE.Group();const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');for(let k=0;k<7;k++){const x=30+Math.random()*68,y=40+Math.random()*48,r=22+Math.random()*26,gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,.85)');gr.addColorStop(.6,'rgba(255,255,255,.35)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);}const q=document.createElement('canvas');q.width=q.height=40;const qg=q.getContext('2d');qg.drawImage(c,0,0,40,40);const id=qg.getImageData(0,0,40,40),D=id.data;for(let i=0;i<D.length;i+=4){const a=D[i+3]/255;const st=a>.55?1:a>.3?.8:a>.14?.5:0;{const yy=(i/4/40|0);const sh=yy>24&&st<1?.82:1;D[i]=D[i+1]=Math.round((st>=1?255:st>=.8?232:212)*sh);D[i+2]=Math.round((st>=1?255:st>=.8?240:226)*sh);}D[i+3]=st*255;}qg.putImageData(id,0,0);const t=new THREE.CanvasTexture(q);t.magFilter=t.minFilter=THREE.NearestFilter;
+ const N=CAMP_N,mk=(x,z,y,sz,op,ed)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz*.62),new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:op,depthWrite:false,fog:false}));m.rotation.x=-Math.PI/2;m.renderOrder=-2;m.position.set(x,y,z);m.userData={vx:.25+Math.random()*.35,op,ph:Math.random()*6,ed};CLOUDS.add(m);};
+ // 外圈云海（低于地面）
+ for(let k=0;k<170;k++){let x,z;do{x=-34+Math.random()*(N+68);z=-34+Math.random()*(N+68);}while(x>-2&&x<N+2&&z>-2&&z<N+2);mk(x,z,-1.2-Math.random()*1.5,10+Math.random()*12,.75,0);}
+ // 林边薄雾，把树根和云接起来
+ for(let k=0;k<70;k++){const sd=k%4,u=Math.random()*N;const d=-2.5+Math.random()*3.5;const x=sd===0?d:sd===1?N-d:u,z=sd===2?d:sd===3?N-d:u;mk(x,z,.15+Math.random()*.3,5+Math.random()*4,.35,1);}
+ {const f=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshBasicMaterial({color:'#ffffff',fog:false,depthWrite:false}));f.rotation.x=-Math.PI/2;f.position.set(N/2,-3,N/2);f.renderOrder=-3;f.userData={floor:1,op:1};CLOUDS.add(f);}
+ scene.add(CLOUDS);}
+ CLOUDS.visible=on;if(!on)return;const bg=scene.background&&scene.background.isColor?scene.background:CLW;CLT.copy(CLW).lerp(bg,.22);const N=CAMP_N;
+ for(const m of CLOUDS.children){const u=m.userData;if(u.floor){m.material.color.copy(CLF).lerp(bg,.45);continue;}m.position.x+=u.vx*dt*(u.ed?.3:1);if(!u.ed&&m.position.x>N+40){m.position.x=-40;}if(!u.ed&&m.position.x>-2&&m.position.x<N+2&&m.position.z>-2&&m.position.z<N+2)m.position.x=N+2.5;if(u.ed){u.ph+=dt*.4;m.material.opacity=u.op*(.7+.3*Math.sin(u.ph));}m.material.color.copy(CLT);}}
 function mistTick(dt){if(!MISTW)MISTW=new THREE.Color('#ffffff');const on=MODE==='wild'&&S&&S.weather==='mist';if(!MISTP){if(!on)return;MISTP=[];const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(.5,'rgba(255,255,255,.35)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);
   for(let i=0;i<18;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,opacity:0,color:'#dfe6ee'}));m.rotation.x=-Math.PI/2;const sc=8+Math.random()*10;m.scale.set(sc,sc*.6,1);m.position.set(P.x+(Math.random()-.5)*44,1.2+Math.random()*1.5,P.z+(Math.random()-.5)*36);m.userData.v=.4+Math.random()*.6;m.userData.ph=Math.random()*6;scene.add(m);MISTP.push(m);}}
   for(const m of MISTP){m.visible=on;if(!on)continue;m.position.x+=m.userData.v*dt;m.userData.ph+=dt*.3;const dx=m.position.x-P.x,dz=m.position.z-P.z;if(dx>24)m.position.x-=48;if(dx<-24)m.position.x+=48;if(dz>20)m.position.z-=40;if(dz<-20)m.position.z+=40;
@@ -1370,7 +1382,7 @@ if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText
   window.__dbgTick=dt=>{if(!P)return;if(god){P.hp=P.mhp;P.inv=Math.max(P.inv,.1);}if(mpInf)P.mp=P.mmp;if(peace)for(const z of Z){if(z.hp>0){z.st='idle';z.atk=1;z.wT=1;}}
     fc++;ft+=dt;if(ft>.5){fps=Math.round(fc/ft);fc=0;ft=0;const el=$('dbgfps');if(el)el.textContent=`FPS ${fps}　怪物 ${Z.filter(z=>z.hp>0).length}　位置 ${P.x.toFixed(1)},${P.z.toFixed(1)}`;}};}
 /* ===== [调试] 结束 ===== */
-function loop(t){let dt=Math.min(.05,(t-last)/1000||0);last=t;if(S&&S.hs>0){S.hs-=dt;dt*=.15;}if(running&&!PAUSE&&!BAG_SYS.open)update(dt);if(P)mistTick(dt);if(P){draw(dt);draw2D(dt);comboHud();if(window.__dbgTick)window.__dbgTick(dt);}requestAnimationFrame(loop);}
+function loop(t){let dt=Math.min(.05,(t-last)/1000||0);last=t;if(S&&S.hs>0){S.hs-=dt;dt*=.15;}if(running&&!PAUSE&&!BAG_SYS.open)update(dt);if(P)mistTick(dt);cloudTick(dt);if(P){draw(dt);draw2D(dt);comboHud();if(window.__dbgTick)window.__dbgTick(dt);}requestAnimationFrame(loop);}
 function comboHud(){const c=$('combo'),n=S.combo||0;c.style.opacity=n>=3?1:0;if(n>=3)c.innerHTML=`×${n}<small>连杀</small><div class="bar" style="width:${Math.round((S.comboT||0)/3*90)}px"></div>`;}
 const INTRO=['你在玩一台旧游戏机。','屏幕忽然亮起白光——你被吸了进去。','醒来时，你躺在一座残破的法师塔下。\n一个声音说：','「这里是奥术空间。被困在这里的人，会一直轮回。\n打败荒野深处的魔王，你才能回去。」'];
 let introI=0;
