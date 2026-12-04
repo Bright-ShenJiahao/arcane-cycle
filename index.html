@@ -288,6 +288,8 @@ function buildStations(SP2){const st=(id,n,x,y,spr,h,txt)=>{if(SP2&&spr){const x
 const solidAt=(x,z)=>{const i=x|0,j=z|0;return i<0||j<0||i>=MW||j>=MH||solid[j*MW+i]===1;};
 const hitWall=(x,z,r)=>solidAt(x-r,z-r)||solidAt(x+r,z-r)||solidAt(x-r,z+r)||solidAt(x+r,z+r);
 function moveBody(o,dx,dz){if(!hitWall(o.x+dx,o.z,o.r))o.x+=dx;if(!hitWall(o.x,o.z+dz,o.r))o.z+=dz;}
+// 卡在障碍里时（出生点、被推进去等）把它挪到最近的空地
+function unstick(o){if(!hitWall(o.x,o.z,o.r))return;for(let r=.5;r<6;r+=.5)for(let k=0;k<16;k++){const a=k/16*Math.PI*2,x=o.x+Math.cos(a)*r,z=o.z+Math.sin(a)*r;if(!hitWall(x,z,o.r)){o.x=x;o.z=z;return;}}}
 
 /* ============ 灯光：傍晚斜阳 + 营地篝火 + 法球微光 ============ */
 const hemi=STY?new THREE.HemisphereLight('#90a8d8','#34405a',1.7):new THREE.HemisphereLight('#b8b0a0','#3a3020',1.1);scene.add(hemi);
@@ -929,7 +931,7 @@ function nearStation(){if(MODE!=='camp'||!P)return null;let b=null,bd=2.3;for(co
 $('hint').onclick=()=>{const st=nearStation();if(st&&running){openStation(st);return;}if(typeof interactAltar==='function'&&running)interactAltar();};
 let DIED=0;
 function loopSplash(t){const f=$('loopFx');$('loopTxt').innerHTML=t;f.style.opacity=1;setTimeout(()=>f.style.opacity=0,1800);}
-function enterCamp(){if(DIED){DIED=0;loopSplash(`第 ${META.loop} 次轮回<br><small style="font-size:16px;color:#8090a0">你在塔下醒来</small>`);}MODE='camp';MW=MH=CAMP_N;AUDIO.stopLoops();AUDIO.playBgm('camp');$('ov').classList.add('hide');$('camp').classList.add('hide');STNOPEN=null;reset();P.x=18.5;P.z=21;drawBar(1);running=true;say(`第 ${META.loop||1} 次轮回 · 走到建筑前按 F`);}
+function enterCamp(){if(DIED){DIED=0;loopSplash(`第 ${META.loop} 次轮回<br><small style="font-size:16px;color:#8090a0">你在塔下醒来</small>`);}MODE='camp';MW=MH=CAMP_N;AUDIO.stopLoops();AUDIO.playBgm('camp');$('ov').classList.add('hide');$('camp').classList.add('hide');STNOPEN=null;reset();P.x=18.5;P.z=22.5;unstick(P);drawBar(1);running=true;say(`第 ${META.loop||1} 次轮回 · 走到建筑前按 F`);}
 $('depart').onclick=()=>{if(!HERO)return;if(!departure)planDeparture();const ld=BAG_SYS.commitDepart();S.tod0=departure.tod0;S.weather=departure.weather;MODE='wild';MW=MH=WILD_N;$('camp').classList.add('hide');STNOPEN=null;reset();BAG_SYS.applyLoadout(ld);drawBar(1);running=true;AUDIO.playBgm('wild');say('搜宝箱，找蓝色光柱撤离！');};
 function reset(){
   AUDIO.stopLoops();
@@ -1097,7 +1099,7 @@ function update(dt){
   if(P.recall){mx=mz=0;}if(P.dt>0){P.dt-=dt;moveBody(P,P.dvx*12*dt,P.dvz*12*dt);}else{{const k=P.ch>=0?CFG.slow:1;moveBody(P,mx*4.6*(1+(P.g.ms||0))*k*dt,mz*4.6*(1+(P.g.ms||0))*k*dt);}if(ml>.1)P.walk+=dt*8;}
   if(stickR){const dx=stickR.x-stickR.ox,dy=stickR.y-stickR.oy;if(Math.hypot(dx,dy)>10)P.aim=Math.atan2(dy,dx);}
   else if(!TOUCH){ndc.set(mouse.x/innerWidth*2-1,-(mouse.y/innerHeight)*2+1);ray.setFromCamera(ndc,camera);if(ray.ray.intersectPlane(plane,tmpV))P.aim=Math.atan2(tmpV.z-P.z,tmpV.x-P.x);}
-  for(const sl of P.slots)if(sl.cdT>0)sl.cdT-=dt;P.mp=Math.min(P.mmp,P.mp+14*(1+(P.g.mpreg||0))*dt);if(P.ch>=0)P.ch+=dt;AUDIO.updateCharge(P.ch,CHG,EL[P.slots[P.chSlot].el].si,P.hp>0);tickZones(dt);spellTick(dt);
+  unstick(P);for(const sl of P.slots)if(sl.cdT>0)sl.cdT-=dt;P.mp=Math.min(P.mmp,P.mp+14*(1+(P.g.mpreg||0))*dt);if(P.ch>=0)P.ch+=dt;AUDIO.updateCharge(P.ch,CHG,EL[P.slots[P.chSlot].el].si,P.hp>0);tickZones(dt);spellTick(dt);
   for(const e of EV)e.t-=dt;for(const e of EV.filter(e=>e.t<=0))e.fn();for(let i=EV.length-1;i>=0;i--)if(EV[i].t<=0)EV.splice(i,1);
   if(P.inv>0)P.inv-=dt;
   if(MODE==='camp'){S.t=0;}else{
