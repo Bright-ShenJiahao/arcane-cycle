@@ -73,7 +73,7 @@ body.touch .tb{display:flex}
 <button id="muteBtn" aria-label="静音切换" title="静音 / 取消静音 (N)"></button>
 <canvas id="fx2d" style="position:absolute;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:2"></canvas><div id="combo"></div><div id="hud"><div id="bot"><div id="spl"></div><div id="hp"><i></i><span></span></div><div id="mp"><i></i><span></span></div></div><div id="info"></div><div id="time">0:00</div><div id="msg"></div><div id="bag"></div><div id="timeweather" style="position:absolute;right:12px;top:66px;font-size:12px;color:#c8d4e0;text-shadow:2px 2px #000"></div><div id="hint"></div><div id="arw"><i></i></div><div id="bar"><i></i></div><div id="chg" style="position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:18px;color:#a8d8ff;text-shadow:2px 2px 0 #000"></div><div id="hurt"></div></div>
 <div class="stk" id="sL"><i></i></div><div class="stk" id="sR"><i></i></div>
-<button class="tb" id="bDs" style="right:14px;top:45%">翻滚</button><button class="tb" id="bR2" style="right:84px;bottom:150px">右键</button><button class="tb" id="bQ" style="display:none;right:150px;bottom:110px">Q</button><button class="tb" id="bE" style="display:none;right:84px;bottom:80px">E</button><button class="tb" id="bI0" style="right:14px;bottom:220px">1</button><button class="tb" id="bI1" style="right:82px;bottom:220px">2</button><button class="tb" id="bI2" style="right:150px;bottom:220px">3</button><button class="tb" id="bPt" hidden style="right:14px;top:calc(45% - 76px)">药水</button>
+<button class="tb" id="bDs" style="right:14px;top:45%">翻滚</button><button class="tb" id="bR2" style="right:84px;bottom:150px">右键</button><button class="tb" id="bQ" style="display:none;right:150px;bottom:110px">Q</button><button class="tb" id="bE" style="display:none;right:84px;bottom:80px">E</button><button class="tb" id="bI0" hidden style="right:14px;bottom:220px">1</button><button class="tb" id="bI1" hidden style="right:82px;bottom:220px">2</button><button class="tb" id="bI2" hidden style="right:150px;bottom:220px">3</button><button class="tb" id="bPt" hidden style="right:14px;top:calc(45% - 76px)">药水</button>
 <div id="camp" class="hide"><h1 id="stnT">营地</h1><p id="stnD" style="margin:0;font-size:14px;color:#c8b898"></p><div class="gem" id="gem"></div><div id="ups"></div>
 <p style="margin:0;font-size:13px;color:#8a7a60;max-width:90vw">进荒野搜宝箱拿水晶，到蓝色光柱撤离才能带回来。倒下就全丢。</p>
 <button class="go" id="depart">整理完毕 · 出发</button><button class="go" id="stnX" style="background:#5a4a38;color:#e8d8b8">离开（Esc）</button></div>
@@ -81,7 +81,7 @@ body.touch .tb{display:flex}
 <div id="loopFx"><div id="loopTxt"></div></div>
 <div id="ov"><h1 class="ttl">奥术轮回</h1><div class="sub">ARCANE CYCLE</div>
 <div id="ldbar"><i></i></div><p id="tip">载入中…</p>
-<p class="keys">WASD 移动 · 左键/右键射击（按住蓄力三段）· 1/2/3 道具 · 空格翻滚 · F 互动 · P 背包</p>
+<p class="keys">WASD 移动 · 左键/右键射击（按住蓄力三段）· 空格翻滚 · F 互动 · P 背包</p>
 <button id="go" disabled>载入中…</button></div>
 <script type="module">
 import * as THREE from './lib/three.module.min.js';
@@ -988,7 +988,7 @@ const CFG={charge:[.4,.9,1.5],hold:2,slow:.55,cost:[4,10,20,32],cd:.34,
  water:{names:['水弹','水流冲击','水浪','漩涡'],dmg:[20,38,27,22],radius:[0,0,0,4],push:[7,13,16,0],duration:4},
  scrolls:{nova:{n:'冰霜新星',el:'ice',cost:18,cd:8,r:4.8,dmg:30,freeze:2.5},storm:{n:'雷暴',el:'thunder',cost:22,cd:10,r:2.6,dmg:38,bolts:7},flame:{n:'火焰地面',el:'fire',cost:18,cd:9,r:2.6,dmg:16,duration:6}},
  items:{bomb:{n:'魔法炸弹',icon:'✹',r:4,dmg:110,delay:.35,kb:10},shield:{n:'护盾卷轴',icon:'◇',duration:3,r:5,kb:18},recall:{n:'回城卷轴',icon:'⌂',duration:10}},zoneTick:.4,meteorGround:4,stormGap:.14};
-const DEFAULT_LOADOUT={el:['fire','ice'],scrolls:['nova','storm'],items:[{id:'bomb',n:3},{id:'shield',n:1},{id:'recall',n:1}]};
+const DEFAULT_LOADOUT={el:['fire','ice'],scrolls:[null,null],items:[]};
 const EL={arcane:{n:'奥术',c:'#90c8ff',si:0},fire:{n:'火',c:'#ff8a40',si:4},ice:{n:'冰',c:'#a8e8ff',si:1},thunder:{n:'雷',c:'#fff080',si:3},water:{n:'水',c:'#40e0d0',si:2}};
 const SPELLS={...CFG.scrolls,fire:{n:'火球'},ice:{n:'冰锥'},thunder:{n:'电弧弹'},water:{n:'水弹'}};
 const SLOTKEY=['左键','右键','Q','E'],CHG=1.5;
@@ -1057,17 +1057,15 @@ function castShoot(i,stage=0){if(PAUSE||BAG_SYS.open)return;syncSpells();const s
 function runeFragments(x,z,m,el,damage,size){if(!m.split)return;for(let k=0;k<2*m.split;k++)shoot(k*Math.PI/m.split,{x,z,anim:el==='ice'?'ice_shard':'arcane_orb',tint:EL[el].c,sc:.8*size,speed:16,life:.5,dmg:damage*.3,el,st:10,home:m.home||0,pierce:m.pierce||0,child:1,runes:m});}
 function chainAt(x,z,n,dmg,size,o,dir=P.aim){const hit=new Set();for(let k=0;k<n;k++){let nb=k===0?assist(dir,16):null,nd=7*size;if(!nb)for(const e of Z)if(e.hp>0&&!hit.has(e)){const d=Math.hypot(e.x-x,e.z-z);if(d<nd){nd=d;nb=e;}}if(!nb)break;hit.add(nb);fxSpr('chain_lightning',(x+nb.x)/2,1,(z+nb.z)/2,Math.max(2,Math.hypot(nb.x-x,nb.z-z)),.25);hurt(nb,dmg,x,z,2,o);runeFragments(nb.x,nb.z,o.runes||{},o.el,dmg,size);x=nb.x;z=nb.z;}}
 function stormAt(x,z,n,dmg,size,o){for(let k=0;k<n;k++)later(k*CFG.stormGap,()=>{const a=k*2.4,r=k?1.5*size:0,X=x+Math.cos(a)*r,Zz=z+Math.sin(a)*r;fxSpr('thunder_bolt',X,0,Zz,3.5*size,.3,null,1);area(X,Zz,CFG.thunder.radius[3]*size,dmg,1,o);runeFragments(X,Zz,o.runes||{},'thunder',dmg,size);});}
-function castFunc(i){if(PAUSE||BAG_SYS.open)return;syncSpells();const sl=P.slots[i],c=CFG.scrolls[sl.id];if(!c||sl.cdT>0||P.hp<=0)return;if(P.mp<c.cost*(1-(P.g.mpcut||0))){say('魔力不足');return;}P.mp-=c.cost*(1-(P.g.mpcut||0));sl.cdT=c.cd;CASTID++;BIGCAST=true;const [x,z]=aimPoint(13);if(MODE==='wild')noise(20);if(sl.id==='nova'){fxSpr('frost_nova',P.x,.6,P.z,c.r*2,.5);area(P.x,P.z,c.r,c.dmg,6,{el:'ice',st:100,frz:c.freeze});}if(sl.id==='storm')stormAt(x,z,c.bolts,c.dmg,1,{el:'thunder',st:35});if(sl.id==='flame')zone(x,z,c.r,c.duration,c.dmg,'fire');}
 function zone(x,z,r,T,dps,el,runes={}){const anim=el==='water'?'arcane_orb':'fire_ground',m=new THREE.Mesh(new THREE.PlaneGeometry(r*2.4,r*2.4),new THREE.MeshBasicMaterial({map:FXA[anim][0],transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,color:el==='water'?EL.water.c:'#fff'}));m.rotation.x=-Math.PI/2;m.position.set(x,.06,z);scene.add(m);ZONES.push({x,z,r,T,t:0,dps,el,m,runes,anim,tick:0});}
 function tickZones(dt){for(const q of ZONES){q.t+=dt;q.m.material.map=FXA[q.anim][(q.t*8|0)%4];q.m.material.opacity=Math.min(.8,(q.T-q.t)*2);if(q.el==='water'){q.m.rotation.z+=dt*2;for(const e of Z)if(e.hp>0){const d=Math.hypot(e.x-q.x,e.z-q.z);if(d<q.r&&d>.3)moveBody(e,(q.x-e.x)/d*dt*4,(q.z-e.z)/d*dt*4);}}if((q.tick-=dt)<=0){q.tick=CFG.zoneTick;area(q.x,q.z,q.r,q.dps*CFG.zoneTick,0,{el:q.el,st:10,dot:1,runes:q.runes});runeFragments(q.x,q.z,q.runes,q.el,q.dps*.2,1);}if(q.t>=q.T)scene.remove(q.m);}for(let i=ZONES.length-1;i>=0;i--)if(ZONES[i].t>=ZONES[i].T)ZONES.splice(i,1);}
 function homeProj(b,dt){if(!b.o.home)return;let nb=null,nd=10;for(const e of Z)if(e.hp>0&&!b.hitSet.has(e)){const d=Math.hypot(e.x-b.x,e.z-b.z);if(d<nd){nd=d;nb=e;}}if(!nb)return;const sp=Math.hypot(b.vx,b.vz),cur=Math.atan2(b.vz,b.vx),da=Math.atan2(Math.sin(Math.atan2(nb.z-b.z,nb.x-b.x)-cur),Math.cos(Math.atan2(nb.z-b.z,nb.x-b.x)-cur)),a=cur+da*Math.min(1,dt*(3+2*b.o.home));b.vx=Math.cos(a)*sp;b.vz=Math.sin(a)*sp;}
-function useItem(i){syncSpells();const it=P.loadout.items?.[i],c=CFG.items[it?.id];if(PAUSE||BAG_SYS.open||!running||!c||it.n<=0||P.hp<=0||P.recall)return;it.n--;if(it.id==='shield'){P.inv=Math.max(P.inv,c.duration);fxSpr('frost_nova',P.x,.5,P.z,c.r*2,.4,EL.water.c);area(P.x,P.z,c.r,0,c.kb,{noStack:1});}if(it.id==='bomb'){const [x,z]=aimPoint(13);fxSpr('fireball',x,2,z,2,c.delay);later(c.delay,()=>{fxSpr('fire_impact',x,.7,z,c.r*2,.5);area(x,z,c.r,c.dmg,c.kb,{el:'fire',st:60});});}if(it.id==='recall'){P.recall={t:0,hp:P.hp};P.ch=-1;say('回城读条：10 秒，受伤会中断');}}
 function spellTick(dt){syncSpells();if(P.ch>=0){const m=P.slots[P.chSlot].m;if(P.ch>=CHG*Math.pow(.8,m.chargeFast||0)+CFG.hold+(m.holdLong||0))release(P.chSlot);}if(P.recall){if(P.hp<P.recall.hp){P.recall=null;say('回城被伤害打断');}else if((P.recall.t+=dt)>=CFG.items.recall.duration){P.recall=null;extract();}}}
-function drawBar(){syncSpells();$('spl').innerHTML=[0,1,2].map(i=>{const it=P.loadout.items?.[i],c=CFG.items[it?.id];return `<div class="sk"><kbd>${i+1}</kbd><b>${c?.icon||'—'} ${it?.n||0}</b><small>${c?.n||'空'}</small></div>`;}).join('');}
-addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))return;if(e.code==='KeyN'&&!e.repeat){AUDIO.toggleMute();return;}if(BAG_SYS.onKeyDown(e))return;if(e.code==='Escape'&&STNOPEN){closeStation();return;}if(e.code==='KeyF'&&running){const st=nearStation();if(st){openStation(st);return;}}keys[e.code]=1;if(!running||PAUSE||BAG_SYS.open||e.repeat)return;if(e.code==='Space'){e.preventDefault();dash();}if(/^Digit[123]$/.test(e.code))useItem(+e.code.slice(-1)-1);});
+function drawBar(){$('spl').innerHTML='';return;syncSpells();$('spl').innerHTML=[0,1,2].map(i=>{const it=P.loadout.items?.[i],c=CFG.items[it?.id];return `<div class="sk"><kbd>${i+1}</kbd><b>${c?.icon||'—'} ${it?.n||0}</b><small>${c?.n||'空'}</small></div>`;}).join('');}
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))return;if(e.code==='KeyN'&&!e.repeat){AUDIO.toggleMute();return;}if(BAG_SYS.onKeyDown(e))return;if(e.code==='Escape'&&STNOPEN){closeStation();return;}if(e.code==='KeyF'&&running){const st=nearStation();if(st){openStation(st);return;}}keys[e.code]=1;if(!running||PAUSE||BAG_SYS.open||e.repeat)return;if(e.code==='Space'){e.preventDefault();dash();}});
 addEventListener('keyup',e=>keys[e.code]=0);cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});cv.addEventListener('mousedown',e=>{if(e.button===0||e.button===2){mouse.x=e.clientX;mouse.y=e.clientY;beginCharge(e.button===2?1:0);}});addEventListener('mouseup',e=>{if(running&&(e.button===0||e.button===2))release(e.button===2?1:0);});cv.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('blur',()=>{keys={};stickL=stickR=null;if(P)P.ch=-1;});
 const stkEl={L:$('sL'),R:$('sR')};cv.addEventListener('touchstart',e=>{for(const t of e.changedTouches){const s={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY};if(t.clientX<innerWidth/2&&!stickL)stickL=s;else if(!stickR){stickR=s;beginCharge(0);}}e.preventDefault();},{passive:false});cv.addEventListener('touchmove',e=>{for(const t of e.changedTouches)for(const s of [stickL,stickR])if(s&&s.id===t.identifier){s.x=t.clientX;s.y=t.clientY;}e.preventDefault();},{passive:false});const tend=e=>{for(const t of e.changedTouches){if(stickL?.id===t.identifier)stickL=null;if(stickR?.id===t.identifier){const dx=t.clientX-stickR.ox,dy=t.clientY-stickR.oy;if(Math.hypot(dx,dy)>10)P.aim=Math.atan2(dy,dx);stickR=null;if(running)release(0);}}};cv.addEventListener('touchend',tend);cv.addEventListener('touchcancel',()=>{stickL=stickR=null;P.ch=-1;});
-$('bR2').addEventListener('pointerdown',e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);beginCharge(1);});$('bR2').addEventListener('pointerup',()=>release(1));$('bR2').addEventListener('pointercancel',()=>{P.ch=-1;});$('bDs').onclick=()=>running&&dash();$('bQ').onclick=()=>running&&castFunc(2);$('bE').onclick=()=>running&&castFunc(3);$('bPt').onclick=()=>running&&drink();for(let i=0;i<3;i++)$('bI'+i).onclick=()=>useItem(i);
+$('bR2').addEventListener('pointerdown',e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);beginCharge(1);});$('bR2').addEventListener('pointerup',()=>release(1));$('bR2').addEventListener('pointercancel',()=>{P.ch=-1;});$('bDs').onclick=()=>running&&dash();$('bPt').onclick=()=>running&&drink();
 function drink(){if(PAUSE||BAG_SYS.open)return;if(P.pot<=0||P.hp<=0||P.hp>=P.mhp)return;P.pot--;const h=Math.max(1,Math.round(40*(P.g?.potMul??1)));P.hp=Math.min(P.mhp,P.hp+h);AUDIO.sfx('drink');say(`+${h} 生命`);}
 function dash(){if(PAUSE||BAG_SYS.open)return;if(P.dcd>0||P.dt>0||P.hp<=0||P.recall)return;P.ch=-1;let dx=mvx,dz=mvz;if(Math.hypot(dx,dz)<.1){dx=Math.cos(P.aim);dz=Math.sin(P.aim);}const l=Math.hypot(dx,dz);P.dvx=dx/l;P.dvz=dz/l;P.dt=.26;P.dcd=1.2;P.inv=Math.max(P.inv,.32);AUDIO.sfx('dash');}
 /* ===== [法术] 结束 ===== */
@@ -1757,7 +1755,6 @@ const BAG_SYS=(()=>{
 
   // 营地建筑与面板：商店、仓库、出发装备
   function buildShop(st){
-    st('shop','商店',13,26,[['tent',0,-.3,2.3],['crates',.7,.2,1.2]],0,'用水晶购买出发道具。');
   }
 
   function renderStorePanel(){
@@ -1766,10 +1763,8 @@ const BAG_SYS=(()=>{
     const scHtml=Object.entries(SCROLL_DEF).map(([k,v])=>`<span class="st-chip" style="border-color:${EL[v.el].c};color:${EL[v.el].c}">${v.n} ×${sc[k]||0}</span>`).join('');
     const itHtml=Object.entries(ITEM_DEF).map(([k,v])=>`<span class="st-chip" style="color:#ffe0a0">${v.n} ×${it[k]||0}</span>`).join('');
     const rHtml=rs.length?rs.map(r=>{const inf=itemLabel(r);return `<span class="st-chip" style="border-color:${inf.c};color:${inf.c}">${inf.n}（${inf.tag}）</span>`;}).join(''):'<span style="color:#706050">暂无符文，去荒野击杀精英或开宝箱收集吧</span>';
-    $('stnD').textContent='存放带回来的水晶、卷轴、道具和符文。';
+    $('stnD').textContent='存放带回来的东西。';
     $('ups').innerHTML=`<div class="dp-wrap">
-      <div class="dp-sec"><h4>卷轴库存</h4><div class="st-grid">${scHtml}</div></div>
-      <div class="dp-sec"><h4>道具库存</h4><div class="st-grid">${itHtml}</div></div>
       <div class="dp-sec"><h4>符文仓库（共 ${rs.length} 枚）</h4><div class="st-grid">${rHtml}</div></div>
     </div>`;
   }
@@ -1813,10 +1808,6 @@ const BAG_SYS=(()=>{
         <div class="dp-row"><span style="width:44px;color:#a09078">左键</span>${elPickHtml(0)}</div>
         <div class="dp-row"><span style="width:44px;color:#a09078">右键</span>${elPickHtml(1)}</div>
       </div>
-      <div class="dp-sec">
-        <h4>携带道具（1 / 2 / 3，出发时从仓库扣除）</h4>
-        <div class="dp-row">${itPickHtml}</div>
-      </div>
     </div>`;
     $('ups').querySelectorAll('button[data-el]').forEach(b=>b.onclick=()=>{
       const [i,el]=b.dataset.el.split(':');departSel.el[+i]=el;renderPortalPanel();
@@ -1840,15 +1831,7 @@ const BAG_SYS=(()=>{
 
   function commitDepart(){
     syncDepartLimits();
-    const scrolls=[null,null];// Q/E 已取消
-    for(const k of scrolls){
-      if(k&&(META.stash.scrolls[k]||0)>0)META.stash.scrolls[k]--;
-    }
-    const items=['bomb','shield','recall'].map(id=>{
-      const n=Math.min(META.stash.items[id]||0,departSel.items[id]||0);
-      META.stash.items[id]=(META.stash.items[id]||0)-n;
-      return {id,n};
-    });
+    const scrolls=[null,null],items=[];// 卷轴、道具已取消
     saveMeta();
     return {el:departSel.el.slice(),scrolls,items};
   }
