@@ -102,18 +102,23 @@ const GRAD=(()=>{const d=new Uint8Array([60,120,190,255]);const t=new THREE.Data
 const LAM=o=>STY?new THREE.MeshToonMaterial({...o,gradientMap:GRAD}):new THREE.MeshLambertMaterial(o);
 /* 薄雾：镜头附近飘动的雾团（只在薄雾天出现） */
 let MISTP=null,MISTW=null;
-// 营地云海：森林外圈的云，只在营地出现
-let CLOUDS=null;const CLW=new THREE.Color('#f6f4ff'),CLT=new THREE.Color(),CLF=new THREE.Color('#6f7fa8');
-function cloudTick(dt){const on=MODE==='camp';if(!CLOUDS){if(!on)return;CLOUDS=new THREE.Group();const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');for(let k=0;k<7;k++){const x=30+Math.random()*68,y=40+Math.random()*48,r=22+Math.random()*26,gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,'rgba(255,255,255,.85)');gr.addColorStop(.6,'rgba(255,255,255,.35)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);}const q=document.createElement('canvas');q.width=q.height=40;const qg=q.getContext('2d');qg.drawImage(c,0,0,40,40);const id=qg.getImageData(0,0,40,40),D=id.data;for(let i=0;i<D.length;i+=4){const a=D[i+3]/255;const st=a>.55?1:a>.3?.8:a>.14?.5:0;{const yy=(i/4/40|0);const sh=yy>24&&st<1?.82:1;D[i]=D[i+1]=Math.round((st>=1?255:st>=.8?232:212)*sh);D[i+2]=Math.round((st>=1?255:st>=.8?240:226)*sh);}D[i+3]=st*255;}qg.putImageData(id,0,0);const t=new THREE.CanvasTexture(q);t.magFilter=t.minFilter=THREE.NearestFilter;
- const N=CAMP_N,mk=(x,z,y,sz,op,ed)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz*.62),new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:op,depthWrite:false,fog:false}));m.rotation.x=-Math.PI/2;m.renderOrder=-2;m.position.set(x,y,z);m.userData={vx:.25+Math.random()*.35,op,ph:Math.random()*6,ed};CLOUDS.add(m);};
- // 外圈云海（低于地面）
- for(let k=0;k<170;k++){let x,z;do{x=-34+Math.random()*(N+68);z=-34+Math.random()*(N+68);}while(x>-2&&x<N+2&&z>-2&&z<N+2);mk(x,z,-1.2-Math.random()*1.5,10+Math.random()*12,.75,0);}
- // 林边薄雾，把树根和云接起来
- for(let k=0;k<70;k++){const sd=k%4,u=Math.random()*N;const d=-2.5+Math.random()*3.5;const x=sd===0?d:sd===1?N-d:u,z=sd===2?d:sd===3?N-d:u;mk(x,z,.15+Math.random()*.3,5+Math.random()*4,.35,1);}
- {const f=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshBasicMaterial({color:'#ffffff',fog:false,depthWrite:false}));f.rotation.x=-Math.PI/2;f.position.set(N/2,-3,N/2);f.renderOrder=-3;f.userData={floor:1,op:1};CLOUDS.add(f);}
+// 营地云海：厚实、有覆盖感的云层，压住森林外缘（只在营地）
+let CLOUDS=null;const CLW=new THREE.Color('#fff8ea'),CLT=new THREE.Color(),CLF=new THREE.Color('#aeb0c8');
+function cloudTick(dt){const on=MODE==='camp';if(!CLOUDS){if(!on)return;CLOUDS=new THREE.Group();
+ const P0=48,c=document.createElement('canvas');c.width=c.height=P0;const g=c.getContext('2d'),id=g.createImageData(P0,P0),D=id.data;
+ const blobs=[];for(let k=0;k<5;k++)blobs.push([14+Math.random()*20,16+Math.random()*16,8+Math.random()*7]);
+ for(let y=0;y<P0;y++)for(let x=0;x<P0;x++){let inn=0,lit=0;for(const [bx,by,br] of blobs){const d=Math.hypot(x-bx,y-by)/br;if(d<1){inn=1;const l=1-Math.hypot(x-(bx-br*.35),y-(by-br*.4))/br;lit=Math.max(lit,l);}}
+  const i=(y*P0+x)*4;if(!inn){D[i+3]=0;continue;}const t=lit>.35?2:lit>-.05?1:0;const col=[[176,174,204],[226,220,214],[255,250,236]][t];D[i]=col[0];D[i+1]=col[1];D[i+2]=col[2];D[i+3]=255;}
+ g.putImageData(id,0,0);const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;
+ const N=CAMP_N,mk=(x,z,y,sz,ed)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(sz,sz),new THREE.MeshBasicMaterial({map:t,transparent:true,alphaTest:.5,fog:false}));m.rotation.x=-Math.PI/2;m.rotation.z=(Math.random()*4|0)*Math.PI/2;m.position.set(x,y,z);m.renderOrder=ed?3:-2;m.userData={vx:ed?.05:.18+Math.random()*.1,ph:Math.random()*6,ed,y0:y};CLOUDS.add(m);};
+ // 外圈：密铺的云团（有高低层次）
+ for(let gx=-36;gx<N+36;gx+=3.2)for(let gz=-36;gz<N+36;gz+=3.2){const x=gx+Math.random()*2.4,z=gz+Math.random()*2.4;if(x>.5&&x<N-.5&&z>.5&&z<N-.5)continue;const inner=x>-3&&x<N+3&&z>-3&&z<N+3;mk(x,z,inner?2.2+Math.random()*1.2:.6+Math.random()*1.6,5.5+Math.random()*3,inner?1:0);}
+ // 压在林边的一圈（盖住最外层树根）
+ for(let k=0;k<90;k++){const sd=k%4,u=-2+Math.random()*(N+4),d=-1+Math.random()*2.6;const x=sd===0?d:sd===1?N-d:u,z=sd===2?d:sd===3?N-d:u;mk(x,z,2.6+Math.random()*1.4,4+Math.random()*3,1);}
+ {const f=new THREE.Mesh(new THREE.PlaneGeometry(400,400),new THREE.MeshBasicMaterial({color:'#ffffff',fog:false,depthWrite:false}));f.rotation.x=-Math.PI/2;f.position.set(N/2,-1,N/2);f.renderOrder=-3;f.userData={floor:1};CLOUDS.add(f);}
  scene.add(CLOUDS);}
- CLOUDS.visible=on;if(!on)return;const bg=scene.background&&scene.background.isColor?scene.background:CLW;CLT.copy(CLW).lerp(bg,.22);const N=CAMP_N;
- for(const m of CLOUDS.children){const u=m.userData;if(u.floor){m.material.color.copy(CLF).lerp(bg,.45);continue;}m.position.x+=u.vx*dt*(u.ed?.3:1);if(!u.ed&&m.position.x>N+40){m.position.x=-40;}if(!u.ed&&m.position.x>-2&&m.position.x<N+2&&m.position.z>-2&&m.position.z<N+2)m.position.x=N+2.5;if(u.ed){u.ph+=dt*.4;m.material.opacity=u.op*(.7+.3*Math.sin(u.ph));}m.material.color.copy(CLT);}}
+ CLOUDS.visible=on;if(!on)return;const bg=scene.background&&scene.background.isColor?scene.background:CLW;CLT.copy(CLW).lerp(bg,.25);const N=CAMP_N;
+ for(const m of CLOUDS.children){const u=m.userData;if(u.floor){m.material.color.copy(CLF).lerp(bg,.3);continue;}u.ph+=dt*.5;m.position.y=u.y0+Math.sin(u.ph)*.08;if(!u.ed){m.position.x+=u.vx*dt;if(m.position.x>N+38)m.position.x=-38;if(m.position.x>.5&&m.position.x<N-.5&&m.position.z>.5&&m.position.z<N-.5)m.position.x=N+1;}m.material.color.copy(CLT);}}
 function mistTick(dt){if(!MISTW)MISTW=new THREE.Color('#ffffff');const on=MODE==='wild'&&S&&S.weather==='mist';if(!MISTP){if(!on)return;MISTP=[];const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(.5,'rgba(255,255,255,.35)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);
   for(let i=0;i<18;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,opacity:0,color:'#dfe6ee'}));m.rotation.x=-Math.PI/2;const sc=8+Math.random()*10;m.scale.set(sc,sc*.6,1);m.position.set(P.x+(Math.random()-.5)*44,1.2+Math.random()*1.5,P.z+(Math.random()-.5)*36);m.userData.v=.4+Math.random()*.6;m.userData.ph=Math.random()*6;scene.add(m);MISTP.push(m);}}
   for(const m of MISTP){m.visible=on;if(!on)continue;m.position.x+=m.userData.v*dt;m.userData.ph+=dt*.3;const dx=m.position.x-P.x,dz=m.position.z-P.z;if(dx>24)m.position.x-=48;if(dx<-24)m.position.x+=48;if(dz>20)m.position.z-=40;if(dz<-20)m.position.z+=40;
