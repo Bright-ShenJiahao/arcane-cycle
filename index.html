@@ -329,7 +329,9 @@ function buildStations(SP2){for(const k in CAMPSPR)delete CAMPSPR[k];const st=(i
   solid[7*MW+16]=solid[7*MW+20]=1;
   st('fountain','精灵喷泉',11,15,PROP&&PROP.fountain?'fountain':'well',3.4,'每项最多 5 级，强化永久保留');
   st('store','仓库',25,22,PROP&&PROP.store?'store':'crates',2,'');
-  if(SP2){FIREA.push(SP2('fire',18.5,18.5,1.3,{noOcc:1,tint:'#ffffff'}));SP2('tent_big',14,12,3.4);solid[11*MW+13]=1;SP2('tent',23,11,2.8);solid[10*MW+22]=1;SP2('fence',8,19,1.5);SP2('fence',29,19,1.5);}
+  if(SP2){FIREA.push(SP2('fire',18.5,18.5,1.3,{noOcc:1,tint:'#ffffff'}));SP2('tent_big',14,12,3.4);solid[11*MW+13]=1;SP2('tent',23,11,2.8);solid[10*MW+22]=1;SP2('fence',8,19,1.5);SP2('fence',29,19,1.5);
+   for(let x=-.6;x<MW+.8;x+=1.15){const pine=Math.random()<.5,n=pine?(Math.random()<.6?'pine_t':'pine_s'):(['tree_l','tree_m','tree_autumn'][Math.random()*3|0]);SP2(n,x+R(-.2,.2),MH-.12+R(0,.08),R(3.8,5),{noOcc:1});}
+   for(let x=-.6;x<MW+.8;x+=1.6){if(Math.abs(x-18.5)<2.5)continue;SP2(Math.random()<.5?'pine_t':'tree_l',x+R(-.3,.3),MH-1.05,R(4,5));}}
 
   STN.push({id:'portal',n:'传送法阵',x:CAMP_PORTAL[0],z:CAMP_PORTAL[1],txt:''});}
 const solidAt=(x,z)=>{const i=x|0,j=z|0;return i<0||j<0||i>=MW||j>=MH||cellBlocked(j*MW+i);};
@@ -1438,7 +1440,7 @@ function tickCampFire(dt){
  if(MODE!=='camp'||!CAMP_FIRE.group)return;const f=CAMP_FIRE;f.time+=dt;f.next-=dt;
  if(f.next<=0){f.next=R(.15,.45);f.target=R(.93,1.07);}f.light+=(f.target-f.light)*Math.min(1,dt*5);
  for(const light of FIREL)if(light.intensity>0){light.intensity=(STY?20:11)*f.light;light.distance=(STY?17:12)*(1+(f.light-1)*.65);}
- for(const flame of FIREA){const b=flame.userData.campBase??={scale:flame.scale.clone(),x:flame.position.x};flame.scale.set(b.scale.x*(1+Math.sin(f.time*5.2)*.04),b.scale.y*(1+Math.sin(f.time*7.1)*.055),b.scale.z);flame.position.x=b.x+Math.sin(f.time*4.3)*.035;flame.material.rotation=Math.sin(f.time*3.8)*.025;}
+ for(const flame of FIREA){const b=flame.userData.campBase??={scale:flame.scale.clone(),x:flame.position.x};}
  if(PROP)for(const flame of FIREA)flame.material.map=PROP.fire[(f.time*8|0)%4].t;
  const pos=f.embers.geometry.attributes.position,col=f.embers.geometry.attributes.color;
  f.sparks.forEach((p,i)=>{p.age+=dt;if(p.age>p.life){p.age=0;p.life=R(1.3,2.5);p.x=R(-.25,.25);p.z=R(-.2,.2);p.drift=R(-.15,.15);}const t=p.age/p.life,fade=1-t;pos.setXYZ(i,p.x+p.drift*p.age+Math.sin(f.time*3+i)*.04,.45+t*2,p.z+t*.12);col.setXYZ(i,fade,.55*fade,.12*fade);});pos.needsUpdate=col.needsUpdate=true;
