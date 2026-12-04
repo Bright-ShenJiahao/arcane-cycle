@@ -272,6 +272,7 @@ function buildWorld(){
   const ringM=new THREE.Mesh(new THREE.RingGeometry(1.5,1.8,24),new THREE.MeshBasicMaterial({color:'#80d8ff',transparent:true,opacity:.8,side:THREE.DoubleSide}));ringM.rotation.x=-Math.PI/2;ringM.position.set(EX.x,.04,EX.z);EX.beam=beam;PORTAL=null;if(PROP){PORTAL=new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({map:PROP.portal[0].t,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));PORTAL.rotation.x=-Math.PI/2;PORTAL.position.set(EX.x,.05,EX.z);world.add(PORTAL);}else world.add(ringM);
   if(MODE==='camp'){beam.visible=false;EX.x=EX.z=-99;if(PORTAL)PORTAL.position.set(CAMP_PORTAL[0],.05,CAMP_PORTAL[1]);buildStations(SP2);}
   for(let i=0;i<MW;i++){solid[i]=solid[(MH-1)*MW+i]=solid[i*MW]=solid[i*MW+MW-1]=1;}
+  if(typeof spawnAltars==='function')spawnAltars();
 }
 /* ============ 营地：精灵法师塔下的营地（36×36，安全区） ============ */
 const STN=[],CAMP_PORTAL=[18.5,26.5];
@@ -290,6 +291,7 @@ function buildStations(SP2){const st=(id,n,x,y,spr,h,txt)=>{if(SP2&&spr){const x
   st('alch','炼金台',11,22,'well',3,'');
   st('store','仓库',25,22,'crates',1.7,'');
   if(SP2){FIREA.push(SP2('fire',18.5,18.5,1.3,{noOcc:1,tint:'#ffffff'}));SP2('tent_big',14,12,3.4);solid[11*MW+13]=1;SP2('tent',23,11,2.8);solid[10*MW+22]=1;SP2('fence',8,19,1.5);SP2('fence',29,19,1.5);}
+  BAG_SYS.buildShop(st);
   STN.push({id:'portal',n:'传送法阵',x:CAMP_PORTAL[0],z:CAMP_PORTAL[1],txt:''});}
 const solidAt=(x,z)=>{const i=x|0,j=z|0;return i<0||j<0||i>=MW||j>=MH||solid[j*MW+i]===1;};
 const hitWall=(x,z,r)=>solidAt(x-r,z-r)||solidAt(x+r,z-r)||solidAt(x-r,z+r)||solidAt(x+r,z+r);
@@ -927,21 +929,23 @@ function openStation(st){if(st.id==='portal'&&!departure)planDeparture();STNOPEN
   $('stnD').textContent=st.id==='portal'?`这次：${TIMEWEATHER.weather[departure.weather].name} · ${TIMEWEATHER.periods[departure.tod0].name}出发。带上 ${1+META.lv.pot} 瓶药水、5 系法术，传送进荒野。搜宝箱，站进蓝色光柱撤离；倒下会丢掉背包。`:st.id==='store'?'带回来的水晶都存在这里。以后可以存放战利品。':st.txt;
   $('ups').innerHTML=UPS.filter(u=>ids.includes(u.id)).map(u=>{const l=META.lv[u.id]||0,c=u.c(l),mx=l>=u.max;return `<div class="up"><b>${u.n} Lv${l}</b>${u.d}<br><button data-u="${u.id}" ${mx||META.gem<c?'disabled':''}>${mx?'已满级':'升级 · '+c+' 水晶'}</button></div>`;}).join('');
   for(const b of $('ups').querySelectorAll('button'))b.onclick=()=>{const u=UPS.find(x=>x.id===b.dataset.u),l=META.lv[u.id]||0,c=u.c(l);if(META.gem<c||l>=u.max)return;META.gem-=c;META.lv[u.id]=l+1;AUDIO.sfx('upgrade');saveMeta();openStation(st);};
-  $('depart').style.display=st.id==='portal'?'':'none';}
+  $('depart').style.display=st.id==='portal'?'':'none';
+  BAG_SYS.onOpenStation(st);}
 function closeStation(){STNOPEN=null;$('camp').classList.add('hide');running=true;}
 $('stnX').onclick=closeStation;
 function nearStation(){if(MODE!=='camp'||!P)return null;let b=null,bd=2.3;for(const st of STN){const d=Math.hypot(st.x-P.x,st.z-P.z);if(d<bd){bd=d;b=st;}}return b;}
-$('hint').onclick=()=>{const st=nearStation();if(st&&running)openStation(st);};
+$('hint').onclick=()=>{const st=nearStation();if(st&&running){openStation(st);return;}if(typeof interactAltar==='function'&&running)interactAltar();};
 let DIED=0;
 function loopSplash(t){const f=$('loopFx');$('loopTxt').innerHTML=t;f.style.opacity=1;setTimeout(()=>f.style.opacity=0,1800);}
 function enterCamp(){if(DIED){DIED=0;loopSplash(`第 ${META.loop} 次轮回<br><small style="font-size:16px;color:#8090a0">你在塔下醒来</small>`);}MODE='camp';MW=MH=CAMP_N;AUDIO.stopLoops();AUDIO.playBgm('camp');$('ov').classList.add('hide');$('camp').classList.add('hide');STNOPEN=null;reset();P.x=18.5;P.z=21;drawBar(1);running=true;say(`第 ${META.loop||1} 次轮回 · 走到建筑前按 F`);}
-$('depart').onclick=()=>{if(!HERO)return;if(!departure)planDeparture();S.tod0=departure.tod0;S.weather=departure.weather;MODE='wild';MW=MH=WILD_N;$('camp').classList.add('hide');STNOPEN=null;reset();drawBar(1);running=true;AUDIO.playBgm('wild');say('搜宝箱，找蓝色光柱撤离！');};
+$('depart').onclick=()=>{if(!HERO)return;if(!departure)planDeparture();const ld=BAG_SYS.commitDepart();S.tod0=departure.tod0;S.weather=departure.weather;MODE='wild';MW=MH=WILD_N;$('camp').classList.add('hide');STNOPEN=null;reset();BAG_SYS.applyLoadout(ld);drawBar(1);running=true;AUDIO.playBgm('wild');say('搜宝箱，找蓝色光柱撤离！');};
 function reset(){
   AUDIO.stopLoops();
   for(const z of Z)dropActor(z.a);for(const b of B)scene.remove(b.s,...b.tr);for(const f of FX)scene.remove(f.s);for(const d of DROPS)scene.remove(d.s);
-  for(const q of ZONES)scene.remove(q.m);ZONES.length=0;PAUSE=false;$('lvl').classList.add('hide');$('build').classList.add('hide');Z=[];B=[];FX=[];DROPS=[];EV.length=0;FLOW=null;flowT=0;NUMS.length=0;SPKS.length=0;for(const g of RINGS)scene.remove(g.m);RINGS.length=0;buildWorld();makeFires();
+  for(const q of ZONES)scene.remove(q.m);ZONES.length=0;PAUSE=false;$('lvl').classList.add('hide');$('build').classList.add('hide');if(typeof closeAltar==='function')closeAltar(true);Z=[];B=[];FX=[];DROPS=[];EV.length=0;FLOW=null;flowT=0;NUMS.length=0;SPKS.length=0;for(const g of RINGS)scene.remove(g.m);RINGS.length=0;buildWorld();makeFires();
   if(P)dropActor(P.a);
-  const mhp=100+META.lv.hp*20;P={slots:newSlots(),g:{},gn:{},ult:0,lv:1,xp:0,pend:0,rerolls:3,chSlot:0,x:MW/2,z:MH/2,r:.3,hp:mhp,mhp,bag:0,pot:1+META.lv.pot,ex:0,mp:100,mmp:100,sp:0,ch:-1,aim:0,cd:0,inv:0,walk:0,kills:0,dt:0,dcd:0,dvx:0,dvz:0,hurtT:0,castT:0,anT:0,a:actor(1)};
+  const mhp=100+META.lv.hp*20;P={slots:newSlots(),g:{dmg:0,ms:0,mhpMul:0},gn:{},ult:0,lv:1,xp:0,pend:0,rerolls:3,chSlot:0,x:MW/2,z:MH/2,r:.3,hp:mhp,mhp,bag:0,copper:0,pot:1+META.lv.pot,ex:0,mp:100,mmp:100,sp:0,ch:-1,aim:0,cd:0,inv:0,walk:0,kills:0,dt:0,dcd:0,dvx:0,dvz:0,hurtT:0,castT:0,anT:0,a:actor(1)};
+  BAG_SYS.onReset();
   S={t:0,spawnT:0,wave:1,shake:0,msgT:0,T:600,tod0:MODE==='wild'?departure.tod0:4,weather:MODE==='wild'?departure.weather:'clear'};departure=null;
   if(MODE==='wild')populate();
 }
@@ -974,7 +978,7 @@ function spawn(){for(let tries=0;tries<20;tries++){const a=R(0,6.283),d=R(24,32)
   Z.push({k,x,z,r:t.r,hp:t.hp*hm,mhp:t.hp*hm,sp:t.sp*R(.85,1.15),ph:R(0,7),hit:0,kb:[0,0],atk:0,atkT:0,a:actor(t.k),st:'chase',hx:x,hz:z,bestD:1e9,stuckT:0});return;}}
 
 /* ============ 输入 ============ */
-addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if(e.code==='KeyN'&&!e.repeat){AUDIO.toggleMute();return;}if(e.code==='Escape'&&STNOPEN){closeStation();return;}if(PAUSE){const n=+e.code.replace('Digit','');if(n>=1&&n<=3)pickCard(n-1);if(e.code==='KeyF')reroll();return;}if(e.code==='Tab'){e.preventDefault();if(P)toggleBuild();return;}if(e.code==='KeyF'&&running){const st=nearStation();if(st){openStation(st);return;}}keys[e.code]=1;if(!running||e.repeat)return;if(e.code==='Space'){e.preventDefault();dash();}if(e.code==='Digit4')drink();if(e.code==='KeyQ')castFunc(2);if(e.code==='KeyE')castFunc(3);if(e.code==='KeyR')castUlt();});
+addEventListener('keydown',e=>{if(e.target&&e.target.tagName==='INPUT')return;if(e.code==='KeyN'&&!e.repeat){AUDIO.toggleMute();return;}if(BAG_SYS.onKeyDown(e))return;if(e.code==='Escape'&&STNOPEN){closeStation();return;}if(PAUSE){const n=+e.code.replace('Digit','');if(n>=1&&n<=3)pickCard(n-1);if(e.code==='KeyF')reroll();return;}if(e.code==='Tab'){e.preventDefault();if(P)toggleBuild();return;}if(e.code==='KeyF'&&running){const st=nearStation();if(st){openStation(st);return;}}keys[e.code]=1;if(!running||e.repeat)return;if(e.code==='Space'){e.preventDefault();dash();}if(e.code==='Digit4')drink();if(e.code==='KeyQ')castFunc(2);if(e.code==='KeyE')castFunc(3);if(e.code==='KeyR')castUlt();});
 addEventListener('keyup',e=>keys[e.code]=0);
 cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});
 cv.addEventListener('mousedown',e=>{if((e.button===0||e.button===2)&&running&&!PAUSE){mouse.down=true;P.ch=0;P.chSlot=e.button===2?1:0;}});addEventListener('mouseup',e=>{if(mouse.down&&running&&!PAUSE)release(e.button===2?1:0);mouse.down=false;});
@@ -985,7 +989,7 @@ cv.addEventListener('touchmove',e=>{for(const t of e.changedTouches)for(const s 
 const tend=e=>{for(const t of e.changedTouches){if(stickL&&stickL.id===t.identifier)stickL=null;if(stickR&&stickR.id===t.identifier){const dx=t.clientX-stickR.ox,dy=t.clientY-stickR.oy;if(Math.hypot(dx,dy)>10)P.aim=Math.atan2(dy,dx);stickR=null;if(running)release(0);}}};
 cv.addEventListener('touchend',tend);cv.addEventListener('touchcancel',tend);
 $('bDs').onclick=()=>running&&dash();$('bR2').onclick=()=>running&&!PAUSE&&castShoot(1,false);$('bQ').onclick=()=>running&&!PAUSE&&castFunc(2);$('bE').onclick=()=>running&&!PAUSE&&castFunc(3);$('bU').onclick=()=>running&&!PAUSE&&castUlt();$('bPt').onclick=()=>running&&drink();
-function drink(){if(P.pot<=0||P.hp<=0||P.hp>=P.mhp)return;P.pot--;P.hp=Math.min(P.mhp,P.hp+40);AUDIO.sfx('drink');say('+40 生命');}
+function drink(){if(P.pot<=0||P.hp<=0||P.hp>=P.mhp)return;P.pot--;const h=Math.max(1,Math.round(40*(P.g&&P.g.potMul!=null?P.g.potMul:1)));P.hp=Math.min(P.mhp,P.hp+h);AUDIO.sfx('drink');say(`+${h} 生命`);}
 function dash(){if(P.dcd>0||P.dt>0||P.hp<=0)return;let dx=mvx,dz=mvz;if(Math.hypot(dx,dz)<.1){dx=Math.cos(P.aim);dz=Math.sin(P.aim);}const l=Math.hypot(dx,dz);P.dvx=dx/l;P.dvz=dz/l;P.dt=.26;P.dcd=1.2;P.inv=Math.max(P.inv,.32);AUDIO.sfx('dash');}
 
 /* ============ 法术系统：左右键射击（可吟唱）、Q/E 功能（瞬发冷却）、R 大招（击杀充能） ============ */
@@ -1141,7 +1145,7 @@ const RINGS=[];
 const GEMT=(()=>{const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');g.fillStyle='#2a6ad8';g.fillRect(2,1,4,6);g.fillRect(1,2,6,4);g.fillStyle='#8ad8ff';g.fillRect(3,2,2,3);g.fillStyle='#fff';g.fillRect(3,2,1,1);const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;})();
 function dropGem(x,z,v){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:GEMT,transparent:true}));s.center.set(.5,0);s.scale.set(.42,.42,1);s.position.set(x,0,z);scene.add(s);const a=R(0,6.28),sp=R(1.5,3.5);DROPS.push({x,z,t:30,s,gem:v,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,h:0,vh:R(3,5)});}
 function kill(z){P.kills++;P.ult=Math.min(1,P.ult+1/45);gainXp(XPV[z.k]||1);z.dieT=0;comboHit();{const a=z.lastA??R(0,6.28),sp=z.k==='gob_boar'?3:R(6,10);z.fly={vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,h:0,vh:z.k==='gob_boar'?2:R(5,8),rot:0,vr:R(8,14)*(Math.random()<.5?-1:1)};}
-  if(MODE==='wild'){const gc=Math.random()<.22+Math.min(.4,(S.combo||0)/250);if(gc)dropGem(z.x,z.z,1+((S.combo||0)>=50?1:0));if(z.k==='gob_boar')for(let i=0;i<4;i++)dropGem(z.x,z.z,1);}AUDIO.sfx(z.k==='gob_boar'?'boar_die':'gob_die');const g=groundCtx,k=GT;g.fillStyle='rgba(60,90,30,.6)';for(let i=0;i<5;i++)g.fillRect((z.x+R(-.4,.4))*k|0,(z.z+R(-.3,.3))*k|0,RI(1,2),1);groundTex.needsUpdate=true;
+  if(MODE==='wild'){const gc=Math.random()<.22+Math.min(.4,(S.combo||0)/250);if(gc)dropGem(z.x,z.z,1+((S.combo||0)>=50?1:0));if(z.k==='gob_boar')for(let i=0;i<4;i++)dropGem(z.x,z.z,1);BAG_SYS.onKill(z);}AUDIO.sfx(z.k==='gob_boar'?'boar_die':'gob_die');const g=groundCtx,k=GT;g.fillStyle='rgba(60,90,30,.6)';for(let i=0;i<5;i++)g.fillRect((z.x+R(-.4,.4))*k|0,(z.z+R(-.3,.3))*k|0,RI(1,2),1);groundTex.needsUpdate=true;
   if(Math.random()<(z.k==='gob_boar'?.7:.07)){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:FXA.vial,transparent:true}));s.center.set(.5,0);s.scale.set(.55,.55*(FXA.vial?.image.height/FXA.vial?.image.width||1.4),1);s.position.set(z.x,0,z.z);scene.add(s);DROPS.push({x:z.x,z:z.z,t:20,s,vx:0,vz:0,h:0,vh:3});}}
 
 /* ============ 主循环 ============ */
@@ -1178,7 +1182,7 @@ function update(dt){
       else{if((z.wT-=dt)<=0){z.wT=R(2,5);const p=Math.random()<.5?[z.hx+R(-3,3),z.hz+R(-3,3)]:[z.x,z.z];z.wx=p[0];z.wz=p[1];}const wx=z.wx-z.x,wz=z.wz-z.z,wd=Math.hypot(wx,wz);if(wd>.3){vx=wx/wd*spd*.3;vz=wz/wd*spd*.3;}}
       if(hitWall(z.x+vx*.3,z.z+vz*.3,z.r)){z.wT=0;vx=vz=0;}}
     if(z.atkT<=0){if(z.climbT>0){z.x+=vx*dt+z.kb[0]*dt;z.z+=vz*dt+z.kb[1]*dt;z.x=Math.max(1.5,Math.min(MW-1.5,z.x));z.z=Math.max(1.5,Math.min(MH-1.5,z.z));}else moveBody(z,(vx+z.kb[0])*dt,(vz+z.kb[1])*dt);}z.moving=Math.hypot(vx,vz)>.05;z.kb[0]*=.85;z.kb[1]*=.85;
-    if(z.st==='chase'&&d<z.r+P.r+.25&&z.atk<=0){z.atk=.9;z.atkT=.35;if(P.inv<=0&&P.hp>0){P.hp-=ZT[z.k].dmg;P.inv=.4;P.hurtT=.25;S.shake=.3;AUDIO.sfx('rin_hurt');$('hurt').style.opacity=1;setTimeout(()=>$('hurt').style.opacity=0,200);if(P.hp<=0)return over();}}}
+    if(z.st==='chase'&&d<z.r+P.r+.25&&z.atk<=0){z.atk=.9;z.atkT=.35;if(P.inv<=0&&P.hp>0){P.hp-=ZT[z.k].dmg*(1+(P.g&&P.g.dmgTaken||0));P.inv=.4;P.hurtT=.25;S.shake=.3;AUDIO.sfx('rin_hurt');$('hurt').style.opacity=1;setTimeout(()=>$('hurt').style.opacity=0,200);if(P.hp<=0)return over();}}}
   const L=Z.filter(z=>z.hp>0);for(let i=0;i<L.length;i++){const a=L[i];for(let j=i+1;j<L.length;j++){const b=L[j],dx=b.x-a.x,dz=b.z-a.z,rr=a.r+b.r;if(Math.abs(dx)>rr||Math.abs(dz)>rr)continue;const d=Math.hypot(dx,dz)||.01;if(d<rr){const p=(rr-d)/2/d;moveBody(a,-dx*p,-dz*p);moveBody(b,dx*p,dz*p);}}}
   for(const b of B){b.t+=dt;const o=b.o;b.s.material.map=FXA[o.anim][(b.t*14|0)%4];homeProj(b,dt);if(o.rot)b.s.material.rotation=-Math.atan2(b.vz,b.vx);
     for(let k=0;k<3&&b.life>0;k++){b.x+=b.vx*dt/3;b.z+=b.vz*dt/3;if(solidAt(b.x,b.z)){b.life=0;boom(b);break;}
@@ -1189,20 +1193,21 @@ function update(dt){
   for(const z of Z)if(z.hp<=0&&z.dieT>2.2)dropActor(z.a);Z=Z.filter(z=>z.hp>0||z.dieT<=2.2);
   if(S.comboT>0&&(S.comboT-=dt)<=0)S.combo=0;
   for(const g of RINGS){g.t+=dt;const k=1+g.t*9;g.m.scale.set(k,k,k);g.m.material.opacity=Math.max(0,1-g.t/.7);if(g.t>.7)scene.remove(g.m);}for(let i=RINGS.length-1;i>=0;i--)if(RINGS[i].t>.7)RINGS.splice(i,1);
-  for(const c of CH){if(c.open)continue;if(Math.hypot(c.x-P.x,c.z-P.z)<1.3){c.p+=dt;if(c.p>=.8){c.open=true;AUDIO.sfx(c.big?'chest_big':'chest_open');if(c.spr){const fr=PROP.chest_open[0],h=c.k*fr.h/PROP.chest[0].h;c.spr.material.map=fr.t;c.spr.scale.set(h*fr.w/fr.h,h,1);}else{c.lid.rotation.x=-1.1;c.lid.position.z=-.2;}const g=c.big?RI(30,50):RI(8,16);P.bag+=g;say(`+${g} 水晶`);if(Math.random()<(c.big?.8:.25)){P.pot++;say(`+${g} 水晶　+1 药水`);}for(let i=0;i<(c.big?8:3);i++)spawn();}}else c.p=Math.max(0,c.p-dt);}
+  for(const c of CH){if(c.open)continue;if(Math.hypot(c.x-P.x,c.z-P.z)<1.3){c.p+=dt;if(c.p>=.8){c.open=true;AUDIO.sfx(c.big?'chest_big':'chest_open');if(c.spr){const fr=PROP.chest_open[0],h=c.k*fr.h/PROP.chest[0].h;c.spr.material.map=fr.t;c.spr.scale.set(h*fr.w/fr.h,h,1);}else{c.lid.rotation.x=-1.1;c.lid.position.z=-.2;}const g=c.big?RI(30,50):RI(8,16);P.bag+=g;say(`+${g} 水晶`);if(Math.random()<(c.big?.8:.25)){P.pot++;say(`+${g} 水晶　+1 药水`);}BAG_SYS.onChest(c);for(let i=0;i<(c.big?8:3);i++)spawn();}}else c.p=Math.max(0,c.p-dt);}
   if(MODE==='wild'&&Math.hypot(EX.x-P.x,EX.z-P.z)<1.6&&P.hp>0){P.ex+=dt;AUDIO.updateExtract(P.ex/6,true);if(P.ex>=6)return extract();}else{P.ex=0;AUDIO.updateExtract(0,false);}
   EX.beam.material.opacity=.22+Math.sin(S.t*4)*.08;
   if(MODE==='wild'&&S.t>=S.T&&!S.rage){S.rage=1;AUDIO.sfx('rage_alarm');AUDIO.playBgm('rage');say('天黑了，哥布林狂暴！快撤离！');}if(S.rage){S.spawnT+=dt*4;}
   for(const d of DROPS){d.t-=dt;const dx=P.x-d.x,dz=P.z-d.z,dist=Math.hypot(dx,dz)||1;
-    if(d.mag||(dist<3.6&&d.h<=0&&d.age>.35)){d.mag=1;const sp=Math.min(22,(d.msp=(d.msp||4)+dt*30));d.x+=dx/dist*sp*dt;d.z+=dz/dist*sp*dt;d.h=Math.max(d.h,.4);}
+    if(d.mag||(dist<3.6&&d.h<=0&&d.age>.35&&(!d.rune||BAG_SYS.hasSpace()))){d.mag=1;const sp=Math.min(22,(d.msp=(d.msp||4)+dt*30));d.x+=dx/dist*sp*dt;d.z+=dz/dist*sp*dt;d.h=Math.max(d.h,.4);}
     else{d.age=(d.age||0)+dt;d.x+=(d.vx||0)*dt;d.z+=(d.vz||0)*dt;d.vx*=.9;d.vz*=.9;if(d.vh!==undefined){d.vh-=14*dt;d.h=Math.max(0,(d.h||0)+d.vh*dt);if(d.h===0)d.vh=0;}}
     d.s.position.set(d.x,(d.h||0)+(d.mag?0:Math.abs(Math.sin(S.t*3+d.x))*.08),d.z);
-    if(dist<.6){d.t=0;if(d.gem){P.bag+=d.gem;AUDIO.sfx('pick_sp');dmgNumTxt(P.x,P.z,'+'+d.gem,'#8ad8ff');}else{P.hp=Math.min(P.mhp,P.hp+30);AUDIO.sfx('drink');say('+30 生命');}}if(d.t<=0)scene.remove(d.s);}DROPS=DROPS.filter(d=>d.t>0);
+    if(dist<.6){if(!BAG_SYS.onDropPick(d)){d.t=0;if(d.gem){P.bag+=d.gem;AUDIO.sfx('pick_sp');dmgNumTxt(P.x,P.z,'+'+d.gem,'#8ad8ff');}else{P.hp=Math.min(P.mhp,P.hp+30);AUDIO.sfx('drink');say('+30 生命');}}}if(d.t<=0)scene.remove(d.s);}DROPS=DROPS.filter(d=>d.t>0);
   for(const f of FX){f.t+=dt;f.s.material.map=FXA[f.anim][Math.min(3,f.t/f.T*4|0)];f.s.material.opacity=Math.min(1,(f.T-f.t)/f.T*3);if(f.t>=f.T)scene.remove(f.s);}FX=FX.filter(f=>f.t<f.T);
+  if(typeof tickAltars==='function')tickAltars(dt);
 }
 function result(h,t){const ov=$('ov');ov.classList.remove('hide');ov.querySelector('h1').textContent=h;ov.querySelector('p').innerHTML=t;ov.querySelector('button').textContent='回营地';}
-function over(){running=false;P.hp=0;AUDIO.stopLoops();AUDIO.sfx('rin_die');AUDIO.playBgm('defeat');META.loop=(META.loop||1)+1;saveMeta();DIED=1;setTimeout(()=>result('你倒下了',`背包里的 ${P.bag} 水晶全部遗失……<br>击倒 ${P.kills} 只哥布林　最高连杀 ${S.bestCombo||0}`),900);}
-function extract(){running=false;AUDIO.stopLoops();AUDIO.sfx('extract_ok');AUDIO.playBgm('victory');META.gem+=P.bag;saveMeta();result(`${NAME()} 撤离成功！`,`带回 ${P.bag} 水晶（仓库共 ${META.gem}）<br>用时 ${S.t/60|0}:${(S.t%60|0).toString().padStart(2,'0')}　击倒 ${P.kills} 只哥布林　最高连杀 ${S.bestCombo||0}`);}
+function over(){running=false;P.hp=0;AUDIO.stopLoops();AUDIO.sfx('rin_die');AUDIO.playBgm('defeat');const bm=BAG_SYS.onOver();META.loop=(META.loop||1)+1;saveMeta();DIED=1;setTimeout(()=>result('你倒下了',`背包里的 ${P.bag} 水晶全部遗失……${bm}<br>击倒 ${P.kills} 只哥布林　最高连杀 ${S.bestCombo||0}`),900);}
+function extract(){running=false;AUDIO.stopLoops();AUDIO.sfx('extract_ok');AUDIO.playBgm('victory');const bm=BAG_SYS.onExtract();META.gem+=P.bag;saveMeta();result(`${NAME()} 撤离成功！`,`带回 ${P.bag} 水晶（仓库共 ${META.gem}）${bm}<br>用时 ${S.t/60|0}:${(S.t%60|0).toString().padStart(2,'0')}　击倒 ${P.kills} 只哥布林　最高连杀 ${S.bestCombo||0}`);}
 
 // 遮挡：主角走到高物体后面时，物体变半透明，同时显示主角的淡蓝剪影
 let GHOST=null;
@@ -1234,13 +1239,13 @@ function draw(dt){
   fireSprites.forEach(s=>{if(s.userData.fs)s.material.map=s.userData.fs[(S.t*10|0)%3];});
   if(PROP){const fi=(S.t*8|0)%4;for(const f of FIREA)f.material.map=PROP.fire[fi].t;if(WATERM){const wi=(S.t*(MODE==='wild'?(TIMEWEATHER.weather[S.weather]||TIMEWEATHER.weather.clear).waterSpeed:3)|0)%4;WATERM.map=PROP.water[wi].t;}if(PORTAL)PORTAL.material.map=PROP.portal[(S.t*6|0)%4].t;}
   occlude(dt);castL.intensity*=.8;if(P.ch>.2&&running){light(P.x+Math.cos(P.aim)*.6,P.z+Math.sin(P.aim)*.6,EL[P.slots[P.chSlot].el].c,P.ch>=CHG?18+Math.sin(S.t*30)*6:P.ch/CHG*14);}
-  $('hp').firstChild.style.width=Math.max(0,P.hp)/P.mhp*100+'%';$('hp').lastChild.textContent=`${Math.max(0,P.hp|0)}/${P.mhp}`;$('mp').firstChild.style.width=P.mp/P.mmp*100+'%';$('mp').lastChild.textContent=`${P.mp|0}/${P.mmp}`;{const left=Math.max(0,S.T-S.t);$('time').style.display=MODE==='camp'?'none':'';const ns=nearStation();$('hint').style.display=ns&&running?'block':'none';if(ns)$('hint').textContent=(TOUCH?'点这里：':'按 F：')+ns.n;$('time').textContent=S.rage?'狂暴！':`${left/60|0}:${(left%60|0).toString().padStart(2,'0')}`;}$('info').textContent=MODE==='camp'?'营地':`击倒 ${P.kills}　第 ${S.wave} 波`;$('bag').innerHTML=MODE==='camp'?`仓库水晶 ${META.gem}`:`背包水晶 ${P.bag}<br>药水 ${P.pot}（4）`;$('bPt').textContent='药水'+P.pot;
+  $('hp').firstChild.style.width=Math.max(0,P.hp)/P.mhp*100+'%';$('hp').lastChild.textContent=`${Math.max(0,P.hp|0)}/${P.mhp}`;$('mp').firstChild.style.width=P.mp/P.mmp*100+'%';$('mp').lastChild.textContent=`${P.mp|0}/${P.mmp}`;{const left=Math.max(0,S.T-S.t);$('time').style.display=MODE==='camp'?'none':'';const ns=nearStation()||(typeof nearAltarHint==='function'?nearAltarHint():null);$('hint').style.display=ns&&running?'block':'none';if(ns)$('hint').textContent=ns.raw?ns.n:(TOUCH?'点这里：':'按 F：')+ns.n;$('time').textContent=S.rage?'狂暴！':`${left/60|0}:${(left%60|0).toString().padStart(2,'0')}`;}$('info').textContent=MODE==='camp'?'营地':`击倒 ${P.kills}　第 ${S.wave} 波`;$('bag').innerHTML=BAG_SYS.hudHtml();$('bPt').textContent='药水'+P.pot;
   {const dx=EX.x-P.x,dz=EX.z-P.z,d=Math.hypot(dx,dz),a=$('arw');if(d<6||MODE==='camp')a.style.display='none';else{a.style.display='block';const rr=Math.min(innerWidth,innerHeight)*.28;a.style.transform=`translate(${Math.cos(Math.atan2(dz,dx))*rr}px,${Math.sin(Math.atan2(dz,dx))*rr}px) rotate(${Math.atan2(dz,dx)}rad)`;}
    const bar=$('bar');let pr=P.ex/6;for(const c of CH)if(!c.open&&c.p>0)pr=Math.max(pr,c.p/.8);const sp=SPELLS[P.slots[P.chSlot].id];$('chg').textContent=P.ch>.2?(P.ch>=CHG?`${sp.n}·强化　松开施放！`:`吟唱中… ${sp.n}`):'';drawBar();if(P.ch>.2&&P.ch<CHG)pr=Math.max(pr,P.ch/CHG);bar.style.display=pr>0?'block':'none';bar.firstChild.style.width=pr*100+'%';}
   for(const [k,s] of [['L',stickL],['R',stickR]]){const el=stkEl[k];if(!s){el.style.display='none';continue;}el.style.display='block';el.style.left=s.ox+'px';el.style.top=s.oy+'px';const dx=s.x-s.ox,dy=s.y-s.oy,d=Math.hypot(dx,dy),q=Math.min(1,28/(d||1));el.firstChild.style.transform=`translate(${dx*q}px,${dy*q}px)`;}
   renderFrame();
 }
-function loop(t){let dt=Math.min(.05,(t-last)/1000||0);last=t;if(S&&S.hs>0){S.hs-=dt;dt*=.15;}if(running&&!PAUSE)update(dt);if(P){draw(dt);draw2D(dt);comboHud();}requestAnimationFrame(loop);}
+function loop(t){let dt=Math.min(.05,(t-last)/1000||0);last=t;if(S&&S.hs>0){S.hs-=dt;dt*=.15;}if(running&&!PAUSE&&!BAG_SYS.open)update(dt);if(P){draw(dt);draw2D(dt);comboHud();}requestAnimationFrame(loop);}
 function comboHud(){const c=$('combo'),n=S.combo||0;c.style.opacity=n>=3?1:0;if(n>=3)c.innerHTML=`×${n}<small>连杀</small><div class="bar" style="width:${Math.round((S.comboT||0)/3*90)}px"></div>`;}
 const INTRO=['你在玩一台旧游戏机。','屏幕忽然亮起白光——你被吸了进去。','醒来时，你躺在一座残破的法师塔下。\n一个声音说：','「这里是奥术空间。被困在这里的人，会一直轮回。\n打败荒野深处的魔王，你才能回去。」'];
 let introI=0;
@@ -1250,8 +1255,1216 @@ $('introGo').onclick=introStep;
 addEventListener('keydown',e=>{if($('intro').classList.contains('hide'))return;if(e.code==='Escape')introEnd();else if(e.code==='Enter'||(e.code==='Space'&&document.activeElement!==$('nm')))introStep();});
 $('go').onclick=()=>{if(!HERO)return;AUDIO.init();if(!META.seen){$('ov').classList.add('hide');$('intro').classList.remove('hide');introI=0;introStep();return;}enterCamp();};
 $('go').textContent='载入中…';
+/* ===== [背包] 开始 ===== */
+const BAG_SYS=(()=>{
+  const RUNE_DEF={
+    multi:{n:'连射',d:'多发射 1 发弹幕'},
+    pierce:{n:'穿透',d:'弹幕额外穿透 1 个敌人'},
+    split:{n:'分裂',d:'命中后分裂出小弹'},
+    home:{n:'追踪',d:'弹幕自动追踪附近敌人'},
+    size:{n:'变大',d:'弹体与爆炸范围增大'},
+    rate:{n:'急速',d:'施法速度提升'},
+    dmg:{n:'强化',d:'法术伤害提升'},
+    chargeFast:{n:'蓄力加快',d:'吟唱蓄力速度加快'},
+    holdLong:{n:'满蓄延长',d:'满蓄可保持更长时间'},
+    burnSpread:{n:'灼烧扩散',el:'fire',d:'火系专属：灼烧向周围扩散'},
+    iceShard:{n:'碎冰溅射',el:'ice',d:'冰系专属：碎冰四向溅射'},
+    chainPlus:{n:'连锁 +2',el:'thunder',d:'雷系专属：连锁闪电额外 +2 次'},
+    wetLong:{n:'潮湿延长',el:'water',d:'水系专属：潮湿持续时间延长'}
+  };
+  const RUNE_IDS=Object.keys(RUNE_DEF);
+  const RAR_DEF={
+    1:{n:'普通',c:'#e8e0d0',bg:'rgba(232,224,208,.12)'},
+    2:{n:'稀有',c:'#6ab0ff',bg:'rgba(106,176,255,.18)'},
+    3:{n:'史诗',c:'#d070ff',bg:'rgba(208,112,255,.22)'}
+  };
+  const SCROLL_DEF={
+    nova:{n:'冰霜新星',el:'ice',d:'以自身为中心冰霜爆发'},
+    storm:{n:'雷暴',el:'thunder',d:'在瞄准处连续落雷'},
+    flame:{n:'火焰地面',el:'fire',d:'在瞄准处留下燃烧地面'}
+  };
+  const ITEM_DEF={
+    bomb:{n:'炸弹',price:15,d:'投掷范围爆炸道具'},
+    shield:{n:'护盾卷轴',price:25,d:'展开临时护盾抵挡伤害'},
+    recall:{n:'回城卷轴',price:40,d:'应急安全撤回营地'}
+  };
+  const EL_LIST=['fire','ice','thunder','water'];
+  const DEFAULT_STASH=()=>({scrolls:{nova:1,storm:1,flame:1},items:{bomb:3,shield:1,recall:1},runes:[]});
+
+  function ensureStash(){
+    try{
+      if(!META.stash||typeof META.stash!=='object'){META.stash=DEFAULT_STASH();saveMeta();}
+      if(!META.stash.scrolls)META.stash.scrolls={nova:1,storm:1,flame:1};
+      if(!META.stash.items)META.stash.items={bomb:3,shield:1,recall:1};
+      if(!Array.isArray(META.stash.runes))META.stash.runes=[];
+      for(const k of Object.keys(SCROLL_DEF))if(typeof META.stash.scrolls[k]!=='number')META.stash.scrolls[k]=0;
+      for(const k of Object.keys(ITEM_DEF))if(typeof META.stash.items[k]!=='number')META.stash.items[k]=0;
+    }catch(e){}
+  }
+  ensureStash();
+
+  // 动态注入样式与 DOM，减少对文件其他区域的改动
+  const style=document.createElement('style');
+  style.textContent=`
+    #camp{overflow-y:auto;justify-content:flex-start;padding-top:24px;padding-bottom:24px}
+    #bagBtn{position:fixed;right:12px;top:92px;z-index:5;font:13px FCPix,monospace;padding:5px 10px;background:rgba(24,18,14,.88);color:#ffe0a0;border:2px solid #8a6428;cursor:pointer;box-shadow:0 2px 0 #000}
+    #bagBtn:hover{background:rgba(50,36,22,.95)}
+    #bagModal{position:fixed;inset:0;z-index:9;background:rgba(6,5,10,.82);display:flex;align-items:center;justify-content:center;padding:12px;box-sizing:border-box}
+    .bm-box{width:min(720px,96vw);max-height:92vh;overflow-y:auto;background:rgba(18,14,16,.97);border:2px solid #8a6428;box-shadow:0 8px 0 #000;padding:14px;box-sizing:border-box;color:#f0e0c0}
+    .bm-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;border-bottom:1px solid #3a2a1e;padding-bottom:10px;margin-bottom:12px;flex-wrap:wrap}
+    .bm-tabs{display:flex;gap:8px}
+    .bm-tab,.bm-x,.bm-act{font:14px FCPix,monospace;padding:6px 14px;background:#2a2018;color:#c8b898;border:2px solid #5a4024;cursor:pointer}
+    .bm-tab.on{background:#d8a030;color:#2a1608;border-color:#ffd060}
+    .bm-x{background:#4a3828;color:#f0e0c0}
+    .bm-body{display:flex;gap:16px;flex-wrap:wrap;justify-content:center}
+    .bm-sec{display:flex;flex-direction:column;gap:6px;align-items:center}
+    .bm-sec h3{margin:0;font-size:14px;font-weight:normal;color:#ffe0a0}
+    .bm-grid{display:grid;grid-template-columns:repeat(4,68px);gap:6px}
+    .bm-safe{display:grid;grid-template-columns:repeat(2,68px);gap:6px}
+    .bm-cell{width:68px;height:68px;background:rgba(28,22,20,.9);border:2px solid #4a3a28;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;padding:3px;box-sizing:border-box;text-align:center;font-size:12px;position:relative;user-select:none}
+    .bm-cell.safe{border-color:#ffd060;box-shadow:inset 0 0 10px rgba(255,208,96,.25);background:rgba(46,34,14,.85)}
+    .bm-cell.sel{outline:2px solid #fff;box-shadow:0 0 10px #ffd060}
+    .bm-cell.over{border-color:#80e0ff}
+    .bm-cell b{font-weight:normal;font-size:12px;line-height:1.15;word-break:break-all}
+    .bm-cell small{font-size:10px;opacity:.85;margin-top:2px}
+    .bm-info{margin-top:12px;padding:10px;background:rgba(10,8,12,.75);border:1px solid #3a2a1e;font-size:13px;line-height:1.5;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+    .bm-sp{flex:1 1 280px;background:rgba(28,22,24,.85);border:2px solid #4a3a28;padding:10px;box-sizing:border-box}
+    .bm-sp h3{margin:0 0 8px;font-size:15px;font-weight:normal}
+    .bm-holes{display:flex;gap:8px;justify-content:center;margin-bottom:8px}
+    .bm-sp-list{font-size:12px;color:#c8b898;line-height:1.5;min-height:36px;text-align:left}
+    .bm-rpool{width:100%;margin-top:6px;padding:10px;background:rgba(14,12,16,.8);border:1px dashed #5a4428;box-sizing:border-box}
+    .bm-rpool-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;min-height:72px}
+    .dp-wrap{width:min(640px,94vw);display:flex;flex-direction:column;gap:10px;text-align:left}
+    .dp-sec{background:rgba(36,26,18,.88);box-shadow:inset 0 0 0 2px #6a4a22;padding:10px;font-size:13px}
+    .dp-sec h4{margin:0 0 8px;font-size:15px;font-weight:normal;color:#ffe0a0}
+    .dp-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}
+    .dp-btn{font:13px FCPix,monospace;padding:5px 10px;background:#261d16;color:#c8b898;border:2px solid #5a4428;cursor:pointer}
+    .dp-btn.on{background:#d8a030;color:#2a1608;border-color:#ffd060}
+    .dp-btn:disabled{opacity:.4;cursor:default}
+    .dp-cnt{display:inline-flex;align-items:center;gap:6px;background:rgba(16,12,10,.7);padding:4px 8px;border:1px solid #4a3824}
+    .dp-cnt button{font:14px FCPix,monospace;width:24px;height:24px;padding:0;background:#d8a030;color:#2a1608;border:none;cursor:pointer}
+    .dp-cnt button:disabled{background:#4a3a28;color:#221810;cursor:default}
+    .st-grid{display:flex;flex-wrap:wrap;gap:6px}
+    .st-chip{padding:4px 8px;background:rgba(20,16,14,.9);border:1px solid #5a4428;font-size:12px}
+    @media (max-width:520px){.bm-grid{grid-template-columns:repeat(4,60px)}.bm-safe{grid-template-columns:repeat(2,60px)}.bm-cell{width:60px;height:60px;font-size:11px}}
+  `;
+  document.head.appendChild(style);
+
+  const bagBtn=document.createElement('button');
+  bagBtn.id='bagBtn';
+  bagBtn.className='hide';
+  bagBtn.textContent='背包 (P)';
+  bagBtn.onclick=()=>toggleBag();
+  document.body.appendChild(bagBtn);
+
+  const modal=document.createElement('div');
+  modal.id='bagModal';
+  modal.className='hide';
+  document.body.appendChild(modal);
+
+  // 铜币贴图（铜色小方块）与按稀有度发光的符文小石头贴图
+  const COPPER_TEX=(()=>{
+    const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');
+    g.fillStyle='#6e3614';g.fillRect(1,1,6,6);
+    g.fillStyle='#d87832';g.fillRect(2,2,4,4);
+    g.fillStyle='#ffc688';g.fillRect(2,2,2,2);
+    const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;return t;
+  })();
+  const RUNE_TEX={};
+  for(const r of [1,2,3]){
+    const c=document.createElement('canvas');c.width=c.height=16;const g=c.getContext('2d');
+    const col=RAR_DEF[r].c;
+    const gr=g.createRadialGradient(8,8,1,8,8,8);
+    gr.addColorStop(0,col);gr.addColorStop(.55,r===1?'rgba(232,224,208,.45)':r===2?'rgba(106,176,255,.55)':'rgba(208,112,255,.65)');gr.addColorStop(1,'rgba(0,0,0,0)');
+    g.fillStyle=gr;g.fillRect(0,0,16,16);
+    g.fillStyle='#2a2430';g.fillRect(5,4,6,8);g.fillRect(4,5,8,6);
+    g.fillStyle=col;g.fillRect(6,5,4,6);g.fillRect(5,6,6,4);
+    g.fillStyle='#ffffff';g.fillRect(7,6,2,3);
+    const t=new THREE.CanvasTexture(c);t.magFilter=t.minFilter=THREE.NearestFilter;
+    RUNE_TEX[r]=t;
+  }
+
+  let isOpen=false,curTab='bag',selRef=null,dragRef=null;
+  // 出发面板选择状态
+  const departSel={el:['fire','ice'],scrolls:['nova','storm'],items:{bomb:3,shield:1,recall:1}};
+
+  function syncDepartLimits(){
+    ensureStash();
+    const sc=META.stash.scrolls,it=META.stash.items;
+    // 校验 Q/E 卷轴库存
+    const used={nova:0,storm:0,flame:0};
+    for(let i=0;i<2;i++){
+      let id=departSel.scrolls[i];
+      if(id&&(sc[id]||0)-used[id]>0){used[id]++;}
+      else{
+        const alt=Object.keys(SCROLL_DEF).find(k=>(sc[k]||0)-used[k]>0)||null;
+        departSel.scrolls[i]=alt;
+        if(alt)used[alt]++;
+      }
+    }
+    for(const k of Object.keys(ITEM_DEF)){
+      const have=it[k]||0;
+      if(departSel.items[k]===undefined)departSel.items[k]=have;
+      departSel.items[k]=Math.max(0,Math.min(have,departSel.items[k]));
+    }
+  }
+
+  function itemLabel(item){
+    if(!item)return {n:'',c:'#c8b898',d:'',tag:''};
+    if(item.type==='rune'){
+      const rd=RUNE_DEF[item.id]||{n:item.id,d:''};
+      const ra=RAR_DEF[item.rar||1]||RAR_DEF[1];
+      const elTag=rd.el?`[${EL[rd.el]?.n||rd.el}专属]`:'通用';
+      return {n:rd.n,c:ra.c,bg:ra.bg,d:`${ra.n}符文 · ${elTag} · ${rd.d}`,tag:rd.el?EL[rd.el].n:ra.n};
+    }
+    if(item.type==='scroll'){
+      const sd=SCROLL_DEF[item.id]||{n:item.id,d:''};
+      return {n:sd.n,c:'#a8e8ff',bg:'rgba(168,232,255,.14)',d:`卷轴 · ${sd.d}`,tag:'卷轴'};
+    }
+    if(item.type==='item'){
+      const id=ITEM_DEF[item.id]||{n:item.id,d:''};
+      return {n:id.n+(item.n>1?'×'+item.n:''),c:'#ffe0a0',bg:'rgba(255,224,160,.14)',d:`道具 · ${id.d}`,tag:'道具'};
+    }
+    return {n:item.name||item.id||'物品',c:'#e8e0d0',bg:'rgba(255,255,255,.1)',d:item.desc||'',tag:'物品'};
+  }
+
+  function syncPlayerRunes(){
+    if(!P||!P._runeSlots)return;
+    P.runes=[
+      P._runeSlots[0].filter(Boolean).map(r=>r.id),
+      P._runeSlots[1].filter(Boolean).map(r=>r.id)
+    ];
+  }
+
+  function hasSpace(){
+    return !!(P&&P._bag&&P._bag.some(x=>!x));
+  }
+
+  function addItem(item){
+    if(!P||!P._bag)return false;
+    const idx=P._bag.findIndex(x=>!x);
+    if(idx<0){
+      say('背包已满');
+      return false;
+    }
+    P._bag[idx]=Object.assign({},item);
+    if(isOpen)renderBagModal();
+    return true;
+  }
+
+  // 共享全局接口：祭坛 AI 会调用 window.GAME.addItem(item)
+  window.GAME=window.GAME||{};
+  window.GAME.addItem=addItem;
+
+  function getRefItem(ref){
+    if(!ref||!P)return null;
+    if(ref.area==='bag')return P._bag[ref.i]||null;
+    if(ref.area==='safe')return P._safe[ref.i]||null;
+    if(ref.area==='rune')return P._runeSlots[ref.s][ref.i]||null;
+    return null;
+  }
+  function setRefItem(ref,val){
+    if(!ref||!P)return;
+    if(ref.area==='bag')P._bag[ref.i]=val||null;
+    else if(ref.area==='safe')P._safe[ref.i]=val||null;
+    else if(ref.area==='rune'){P._runeSlots[ref.s][ref.i]=val||null;syncPlayerRunes();}
+  }
+
+  function spellElOf(slotIdx){
+    if(P?.loadout?.el?.[slotIdx])return P.loadout.el[slotIdx];
+    if(P?.slots?.[slotIdx]?.el)return P.slots[slotIdx].el;
+    return slotIdx===0?'fire':'ice';
+  }
+
+  function canSocketRune(slotIdx,item){
+    if(!item||item.type!=='rune')return {ok:false,msg:'只能镶嵌符文'};
+    const rd=RUNE_DEF[item.id];
+    if(!rd)return {ok:false,msg:'未知符文'};
+    const spEl=spellElOf(slotIdx);
+    if(rd.el&&rd.el!==spEl){
+      return {ok:false,msg:`仅限${EL[rd.el]?.n||rd.el}系法术镶嵌`};
+    }
+    return {ok:true};
+  }
+
+  function moveOrSwap(from,to){
+    if(!from||!to)return;
+    if(from.area===to.area&&from.i===to.i&&from.s===to.s)return;
+    const a=getRefItem(from),b=getRefItem(to);
+    if(!a)return;
+    if(to.area==='rune'){
+      const chk=canSocketRune(to.s,a);
+      if(!chk.ok){say(chk.msg);return;}
+    }
+    if(from.area==='rune'&&b){
+      const chk=canSocketRune(from.s,b);
+      if(!chk.ok){say(chk.msg);return;}
+    }
+    setRefItem(to,a);
+    setRefItem(from,b);
+    AUDIO.sfx('pick_sp');
+    selRef=null;
+    renderBagModal();
+  }
+
+  function unsocketToBag(slotIdx,holeIdx){
+    const item=P._runeSlots[slotIdx][holeIdx];
+    if(!item)return;
+    if(!addItem(item))return;
+    P._runeSlots[slotIdx][holeIdx]=null;
+    syncPlayerRunes();
+    AUDIO.sfx('pick_sp');
+    selRef=null;
+    renderBagModal();
+  }
+
+  function discardRef(ref){
+    const item=getRefItem(ref);
+    if(!item)return;
+    setRefItem(ref,null);
+    selRef=null;
+    say(`已丢弃 ${itemLabel(item).n}`);
+    renderBagModal();
+  }
+
+  function openBag(tab){
+    if(!P)return;
+    if(STNOPEN||PAUSE||!$('ov').classList.contains('hide')||!$('intro').classList.contains('hide'))return;
+    isOpen=true;
+    if(tab)curTab=tab;
+    selRef=null;
+    keys={};mouse.down=false;P.ch=-1;AUDIO.stopLoops();
+    modal.classList.remove('hide');
+    renderBagModal();
+  }
+  function closeBag(){
+    if(!isOpen)return;
+    isOpen=false;selRef=null;dragRef=null;
+    modal.classList.add('hide');
+  }
+  function toggleBag(){if(isOpen)closeBag();else openBag();}
+
+  function renderBagModal(){
+    if(!isOpen||!P)return;
+    const selItem=getRefItem(selRef);
+    const selInfo=selItem?itemLabel(selItem):null;
+    let bodyHtml='';
+    if(curTab==='bag'){
+      const bagCells=P._bag.map((it,i)=>cellHtml({area:'bag',i},it,false)).join('');
+      const safeCells=P._safe.map((it,i)=>cellHtml({area:'safe',i},it,true)).join('');
+      const actBtns=selItem?`<div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button class="bm-act" id="bmQuickMove">${selRef.area==='bag'?'移入安全箱':'移回普通格'}</button>
+        <button class="bm-act" id="bmDiscard" style="border-color:#a04040;color:#ff9a9a">丢弃</button>
+      </div>`:'';
+      bodyHtml=`
+        <div class="bm-body">
+          <div class="bm-sec">
+            <h3>普通背包 4×4（倒下丢失）</h3>
+            <div class="bm-grid">${bagCells}</div>
+          </div>
+          <div class="bm-sec">
+            <h3 style="color:#ffd060">安全箱 2 格（倒下保留）</h3>
+            <div class="bm-safe">${safeCells}</div>
+            <div style="font-size:11px;color:#a09078;max-width:146px;line-height:1.5;margin-top:6px">
+              铜币：${P.copper||0}（撤离/倒下清零）<br>
+              点击两格可移动/交换，支持拖拽，右键直接丢弃。
+            </div>
+          </div>
+        </div>
+        <div class="bm-info">
+          <div>${selInfo?`<b style="color:${selInfo.c}">${selInfo.n}</b>　${selInfo.d}`:'点击格子查看详情或移动物品；右键格子丢弃。'}</div>
+          ${actBtns}
+        </div>`;
+    }else{
+      const spellBox=sIdx=>{
+        const elId=spellElOf(sIdx),elObj=EL[elId]||{n:elId,c:'#fff'};
+        const holes=[0,1,2].map(hi=>cellHtml({area:'rune',s:sIdx,i:hi},P._runeSlots[sIdx][hi],false)).join('');
+        const eq=P._runeSlots[sIdx].filter(Boolean);
+        const listHtml=eq.length?eq.map(r=>{const inf=itemLabel(r);return `<span style="color:${inf.c}">● ${inf.n}</span>（${RUNE_DEF[r.id]?.d||''}）`;}).join('<br>'):'<span style="color:#706050">未镶嵌符文</span>';
+        return `<div class="bm-sp" style="border-color:${elObj.c}">
+          <h3 style="color:${elObj.c}">${sIdx===0?'左键法术':'右键法术'} · ${elObj.n}系</h3>
+          <div class="bm-holes">${holes}</div>
+          <div class="bm-sp-list">${listHtml}</div>
+        </div>`;
+      };
+      const poolItems=[];
+      P._bag.forEach((it,i)=>{if(it&&it.type==='rune')poolItems.push({ref:{area:'bag',i},it});});
+      P._safe.forEach((it,i)=>{if(it&&it.type==='rune')poolItems.push({ref:{area:'safe',i},it});});
+      const poolHtml=poolItems.length?poolItems.map(x=>cellHtml(x.ref,x.it,x.ref.area==='safe')).join(''):'<div style="color:#706050;font-size:12px;padding:12px">背包中暂无可镶嵌的符文（击杀精英/野猪或开宝箱掉落）</div>';
+      bodyHtml=`
+        <div style="font-size:12px;color:#b8a890;margin-bottom:8px">拖拽或点击将背包符文镶嵌到左/右键法术孔；拖回下方或点击已镶嵌孔即可卸下。镶嵌在法术上的符文倒下时会丢失。</div>
+        <div class="bm-body">${spellBox(0)}${spellBox(1)}</div>
+        <div class="bm-rpool" id="bmRuneDrop">
+          <div style="font-size:13px;color:#ffe0a0">背包中的符文（拖入上方镶嵌 / 从上方拖回此处卸下）</div>
+          <div class="bm-rpool-list">${poolHtml}</div>
+        </div>
+        <div class="bm-info">
+          <div>${selInfo?`<b style="color:${selInfo.c}">${selInfo.n}</b>　${selInfo.d}`:'选择一枚符文，再点击目标法术孔即可镶嵌。'}</div>
+        </div>`;
+    }
+
+    modal.innerHTML=`<div class="bm-box">
+      <div class="bm-hd">
+        <div class="bm-tabs">
+          <button class="bm-tab ${curTab==='bag'?'on':''}" data-tab="bag">背包</button>
+          <button class="bm-tab ${curTab==='rune'?'on':''}" data-tab="rune">符文</button>
+        </div>
+        <button class="bm-x" id="bmClose">关闭（P / Esc）</button>
+      </div>
+      ${bodyHtml}
+    </div>`;
+
+    modal.querySelectorAll('.bm-tab').forEach(b=>b.onclick=()=>{curTab=b.dataset.tab;selRef=null;renderBagModal();});
+    $('bmClose').onclick=closeBag;
+
+    const qm=$('bmQuickMove');
+    if(qm)qm.onclick=()=>{
+      if(!selRef)return;
+      if(selRef.area==='bag'){
+        const ti=P._safe.findIndex(x=>!x);
+        if(ti<0){say('安全箱已满');return;}
+        moveOrSwap(selRef,{area:'safe',i:ti});
+      }else if(selRef.area==='safe'){
+        const ti=P._bag.findIndex(x=>!x);
+        if(ti<0){say('背包已满');return;}
+        moveOrSwap(selRef,{area:'bag',i:ti});
+      }
+    };
+    const dc=$('bmDiscard');
+    if(dc)dc.onclick=()=>{if(selRef)discardRef(selRef);};
+
+    const rDrop=$('bmRuneDrop');
+    if(rDrop){
+      rDrop.ondragover=e=>e.preventDefault();
+      rDrop.ondrop=e=>{
+        e.preventDefault();
+        if(dragRef&&dragRef.area==='rune')unsocketToBag(dragRef.s,dragRef.i);
+        dragRef=null;
+      };
+    }
+
+    modal.querySelectorAll('.bm-cell').forEach(el=>{
+      const ref={area:el.dataset.area,i:+el.dataset.i};
+      if(el.dataset.s!==undefined)ref.s=+el.dataset.s;
+      el.onclick=()=>{
+        const cur=getRefItem(ref);
+        if(curTab==='rune'&&ref.area==='rune'&&cur&&!selRef){
+          unsocketToBag(ref.s,ref.i);return;
+        }
+        if(!selRef){
+          if(cur){selRef=ref;renderBagModal();}
+          return;
+        }
+        if(selRef.area===ref.area&&selRef.i===ref.i&&selRef.s===ref.s){
+          selRef=null;renderBagModal();return;
+        }
+        moveOrSwap(selRef,ref);
+      };
+      el.oncontextmenu=e=>{
+        e.preventDefault();
+        if(curTab==='bag')discardRef(ref);
+        else if(ref.area==='rune')unsocketToBag(ref.s,ref.i);
+      };
+      el.ondragstart=e=>{
+        if(!getRefItem(ref)){e.preventDefault();return;}
+        dragRef=ref;
+        try{e.dataTransfer.setData('text/plain','1');}catch(_){}
+      };
+      el.ondragover=e=>{e.preventDefault();el.classList.add('over');};
+      el.ondragleave=()=>el.classList.remove('over');
+      el.ondrop=e=>{
+        e.preventDefault();el.classList.remove('over');
+        if(dragRef){
+          if(dragRef.area==='rune'&&(ref.area==='bag'||ref.area==='safe')){
+            unsocketToBag(dragRef.s,dragRef.i);
+          }else{
+            moveOrSwap(dragRef,ref);
+          }
+        }
+        dragRef=null;
+      };
+    });
+  }
+
+  function cellHtml(ref,item,isSafe){
+    const isSel=selRef&&selRef.area===ref.area&&selRef.i===ref.i&&selRef.s===ref.s;
+    const inf=item?itemLabel(item):null;
+    const ds=`data-area="${ref.area}" data-i="${ref.i}"${ref.s!==undefined?` data-s="${ref.s}"`:''}`;
+    const styleBg=inf?`style="background:${inf.bg};border-color:${isSafe?'#ffd060':inf.c}"`:'';
+    return `<div class="bm-cell${isSafe?' safe':''}${isSel?' sel':''}" ${ds} ${styleBg} draggable="${item?'true':'false'}">${inf?`<b style="color:${inf.c}">${inf.n}</b><small style="color:${inf.c}">${inf.tag}</small>`:'<small style="color:#5a4a3a">空</small>'}</div>`;
+  }
+
+  // 掉落：铜币与符文
+  function dropCopper(x,z,total){
+    if(total<=0)return;
+    const parts=total<=3?1:total<=8?2:total<=16?3:4;
+    let rem=total;
+    for(let i=0;i<parts;i++){
+      const v=i===parts-1?rem:Math.max(1,Math.round(rem/(parts-i)));
+      rem-=v;
+      const s=new THREE.Sprite(new THREE.SpriteMaterial({map:COPPER_TEX,transparent:true}));
+      s.center.set(.5,0);s.scale.set(.38,.38,1);s.position.set(x,0,z);scene.add(s);
+      const a=R(0,6.28),sp=R(1.5,3.5);
+      DROPS.push({x,z,t:30,s,copper:v,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,h:0,vh:R(3,5)});
+    }
+  }
+
+  function rollRune(x,z){
+    const df=Math.min(1,Math.hypot(x-MW/2,z-MH/2)/(MW*.5));
+    const pEpic=.02+.18*df,pRare=.13+.27*df,r=Math.random();
+    const rar=r<pEpic?3:r<pEpic+pRare?2:1;
+    const id=PICK(RUNE_IDS);
+    return {type:'rune',id,rar};
+  }
+
+  function dropRune(x,z,item){
+    const s=new THREE.Sprite(new THREE.SpriteMaterial({map:RUNE_TEX[item.rar||1],transparent:true}));
+    s.center.set(.5,0);s.scale.set(.62,.62,1);s.position.set(x,0,z);scene.add(s);
+    const a=R(0,6.28),sp=R(1.2,2.8);
+    DROPS.push({x,z,t:60,s,rune:item,vx:Math.cos(a)*sp,vz:Math.sin(a)*sp,h:0,vh:R(3,4.8)});
+  }
+
+  function onKill(z){
+    if(MODE!=='wild')return;
+    if(z.k==='gob_boar')dropCopper(z.x,z.z,RI(10,18));
+    else if(z.k==='gob_blade')dropCopper(z.x,z.z,RI(4,8));
+    else if(Math.random()<.65)dropCopper(z.x,z.z,RI(1,3));
+    const rc=(z.k==='gob_boar'||z.k==='gob_blade')?.4:.03;
+    if(Math.random()<rc)dropRune(z.x,z.z,rollRune(z.x,z.z));
+  }
+
+  function onChest(c){
+    if(MODE!=='wild')return;
+    dropCopper(c.x,c.z,c.big?RI(18,30):RI(6,12));
+    if(Math.random()<.6)dropRune(c.x,c.z,rollRune(c.x,c.z));
+  }
+
+  function onDropPick(d){
+    if(d.copper){
+      d.t=0;P.copper=(P.copper||0)+d.copper;
+      AUDIO.sfx('pick_sp');dmgNumTxt(P.x,P.z,'+'+d.copper+'铜','#e89850');
+      return true;
+    }
+    if(d.rune){
+      if(addItem(d.rune)){
+        d.t=0;AUDIO.sfx('pick_sp');
+        const rd=RUNE_DEF[d.rune.id],ra=RAR_DEF[d.rune.rar||1];
+        dmgNumTxt(P.x,P.z,'+'+(rd?rd.n:d.rune.id),ra?ra.c:'#fff');
+      }else{
+        d.mag=0;d.age=-1.2;
+      }
+      return true;
+    }
+    return false;
+  }
+
+  // 营地建筑与面板：商店、仓库、出发装备
+  function buildShop(st){
+    st('shop','商店',13,26,[['tent',0,-.3,2.3],['crates',.7,.2,1.2]],0,'用水晶购买出发道具。');
+  }
+
+  function renderStorePanel(){
+    ensureStash();
+    const sc=META.stash.scrolls,it=META.stash.items,rs=META.stash.runes;
+    const scHtml=Object.entries(SCROLL_DEF).map(([k,v])=>`<span class="st-chip" style="border-color:${EL[v.el].c};color:${EL[v.el].c}">${v.n} ×${sc[k]||0}</span>`).join('');
+    const itHtml=Object.entries(ITEM_DEF).map(([k,v])=>`<span class="st-chip" style="color:#ffe0a0">${v.n} ×${it[k]||0}</span>`).join('');
+    const rHtml=rs.length?rs.map(r=>{const inf=itemLabel(r);return `<span class="st-chip" style="border-color:${inf.c};color:${inf.c}">${inf.n}（${inf.tag}）</span>`;}).join(''):'<span style="color:#706050">暂无符文，去荒野击杀精英或开宝箱收集吧</span>';
+    $('stnD').textContent='存放带回来的水晶、卷轴、道具和符文。';
+    $('ups').innerHTML=`<div class="dp-wrap">
+      <div class="dp-sec"><h4>卷轴库存</h4><div class="st-grid">${scHtml}</div></div>
+      <div class="dp-sec"><h4>道具库存</h4><div class="st-grid">${itHtml}</div></div>
+      <div class="dp-sec"><h4>符文仓库（共 ${rs.length} 枚）</h4><div class="st-grid">${rHtml}</div></div>
+    </div>`;
+  }
+
+  function renderShopPanel(st){
+    ensureStash();
+    $('stnD').textContent='用水晶购买道具，购买后存入仓库，出发时可携带。';
+    $('ups').innerHTML=Object.entries(ITEM_DEF).map(([id,v])=>{
+      const have=META.stash.items[id]||0,dis=META.gem<v.price;
+      return `<div class="up"><b>${v.n}</b>${v.d}<br><small style="color:#a09078">仓库已有：${have}</small><br><button data-buy="${id}" ${dis?'disabled':''}>购买 · ${v.price} 水晶</button></div>`;
+    }).join('');
+    $('ups').querySelectorAll('button[data-buy]').forEach(b=>b.onclick=()=>{
+      const id=b.dataset.buy,v=ITEM_DEF[id];
+      if(!v||META.gem<v.price)return;
+      META.gem-=v.price;META.stash.items[id]=(META.stash.items[id]||0)+1;
+      AUDIO.sfx('upgrade');saveMeta();openStation(st);
+    });
+  }
+
+  function renderPortalPanel(){
+    syncDepartLimits();
+    const sc=META.stash.scrolls,it=META.stash.items;
+    const elPickHtml=idx=>EL_LIST.map(el=>`<button class="dp-btn ${departSel.el[idx]===el?'on':''}" data-el="${idx}:${el}" style="border-color:${EL[el].c}">${EL[el].n}</button>`).join('');
+    const scPickHtml=idx=>{
+      const other=departSel.scrolls[1-idx];
+      const opts=[null,...Object.keys(SCROLL_DEF)];
+      return opts.map(k=>{
+        const have=k?(sc[k]||0)-(other===k?1:0):1;
+        const on=departSel.scrolls[idx]===k;
+        const lbl=k?`${SCROLL_DEF[k].n}(${Math.max(0,have)})`:'不带';
+        return `<button class="dp-btn ${on?'on':''}" data-sc="${idx}:${k||''}" ${k&&have<=0&&!on?'disabled':''}>${lbl}</button>`;
+      }).join('');
+    };
+    const itPickHtml=Object.entries(ITEM_DEF).map(([k,v],idx)=>{
+      const have=it[k]||0,cur=departSel.items[k]||0;
+      return `<div class="dp-cnt"><span>${idx+1}·${v.n}</span><button data-it="${k}:-1" ${cur<=0?'disabled':''}>-</button><b>${cur}/${have}</b><button data-it="${k}:1" ${cur>=have?'disabled':''}>+</button></div>`;
+    }).join('');
+    $('ups').innerHTML=`<div class="dp-wrap">
+      <div class="dp-sec">
+        <h4>法术元素（左键 / 右键）</h4>
+        <div class="dp-row"><span style="width:44px;color:#a09078">左键</span>${elPickHtml(0)}</div>
+        <div class="dp-row"><span style="width:44px;color:#a09078">右键</span>${elPickHtml(1)}</div>
+      </div>
+      <div class="dp-sec">
+        <h4>携带卷轴（Q / E，出发时从仓库扣除）</h4>
+        <div class="dp-row"><span style="width:44px;color:#a09078">Q 键</span>${scPickHtml(0)}</div>
+        <div class="dp-row"><span style="width:44px;color:#a09078">E 键</span>${scPickHtml(1)}</div>
+      </div>
+      <div class="dp-sec">
+        <h4>携带道具（1 / 2 / 3，出发时从仓库扣除）</h4>
+        <div class="dp-row">${itPickHtml}</div>
+      </div>
+    </div>`;
+    $('ups').querySelectorAll('button[data-el]').forEach(b=>b.onclick=()=>{
+      const [i,el]=b.dataset.el.split(':');departSel.el[+i]=el;renderPortalPanel();
+    });
+    $('ups').querySelectorAll('button[data-sc]').forEach(b=>b.onclick=()=>{
+      const [i,k]=b.dataset.sc.split(':');departSel.scrolls[+i]=k||null;renderPortalPanel();
+    });
+    $('ups').querySelectorAll('button[data-it]').forEach(b=>b.onclick=()=>{
+      const [k,d]=b.dataset.it.split(':');
+      const have=META.stash.items[k]||0;
+      departSel.items[k]=Math.max(0,Math.min(have,(departSel.items[k]||0)+(+d)));
+      renderPortalPanel();
+    });
+  }
+
+  function onOpenStation(st){
+    if(st.id==='store')renderStorePanel();
+    else if(st.id==='shop')renderShopPanel(st);
+    else if(st.id==='portal')renderPortalPanel();
+  }
+
+  function commitDepart(){
+    syncDepartLimits();
+    const scrolls=departSel.scrolls.slice();
+    for(const k of scrolls){
+      if(k&&(META.stash.scrolls[k]||0)>0)META.stash.scrolls[k]--;
+    }
+    const items=['bomb','shield','recall'].map(id=>{
+      const n=Math.min(META.stash.items[id]||0,departSel.items[id]||0);
+      META.stash.items[id]=(META.stash.items[id]||0)-n;
+      return {id,n};
+    });
+    saveMeta();
+    return {el:departSel.el.slice(),scrolls,items};
+  }
+
+  function applyLoadout(ld){
+    if(!P||!ld)return;
+    P.loadout=ld;
+    P.g={dmg:0,ms:0,mhpMul:0};
+    P.copper=0;
+    if(P.slots){
+      if(ld.el[0])P.slots[0].el=ld.el[0];
+      if(ld.el[1])P.slots[1].el=ld.el[1];
+      if(ld.scrolls[0]&&SPELLS[ld.scrolls[0]]){P.slots[2].id=ld.scrolls[0];P.slots[2].el=SCROLL_DEF[ld.scrolls[0]].el;}
+      if(ld.scrolls[1]&&SPELLS[ld.scrolls[1]]){P.slots[3].id=ld.scrolls[1];P.slots[3].el=SCROLL_DEF[ld.scrolls[1]].el;}
+    }
+    syncPlayerRunes();
+  }
+
+  function onReset(){
+    closeBag();
+    P.copper=0;
+    P.g=Object.assign({dmg:0,ms:0,mhpMul:0},P.g||{});
+    P._bag=Array(16).fill(null);
+    P._safe=Array(2).fill(null);
+    P._runeSlots=[[null,null,null],[null,null,null]];
+    P.runes=[[],[]];
+    P.loadout={el:departSel.el.slice(),scrolls:departSel.scrolls.slice(),items:['bomb','shield','recall'].map(id=>({id,n:0}))};
+    bagBtn.classList.toggle('hide',MODE!=='wild');
+  }
+
+  function stashItem(it){
+    if(!it)return 0;
+    ensureStash();
+    if(it.type==='rune'){META.stash.runes.push({type:'rune',id:it.id,rar:it.rar||1});return 1;}
+    if(it.type==='scroll'&&SCROLL_DEF[it.id]){META.stash.scrolls[it.id]=(META.stash.scrolls[it.id]||0)+(it.n||1);return 1;}
+    if(it.type==='item'&&ITEM_DEF[it.id]){META.stash.items[it.id]=(META.stash.items[it.id]||0)+(it.n||1);return 1;}
+    return 0;
+  }
+
+  function onExtract(){
+    closeBag();
+    bagBtn.classList.add('hide');
+    ensureStash();
+    P.copper=0;
+    let saved=0;
+    for(const it of P._bag)saved+=stashItem(it);
+    for(const it of P._safe)saved+=stashItem(it);
+    for(const arr of P._runeSlots)for(const r of arr)saved+=stashItem(r);
+    if(P.loadout){
+      for(const sc of (P.loadout.scrolls||[])){
+        if(typeof sc==='string'&&SCROLL_DEF[sc])META.stash.scrolls[sc]=(META.stash.scrolls[sc]||0)+1;
+        else if(sc&&sc.id&&sc.n>0&&SCROLL_DEF[sc.id])META.stash.scrolls[sc.id]=(META.stash.scrolls[sc.id]||0)+sc.n;
+      }
+      for(const it of (P.loadout.items||[])){
+        if(it&&it.id&&it.n>0&&ITEM_DEF[it.id])META.stash.items[it.id]=(META.stash.items[it.id]||0)+it.n;
+      }
+    }
+    P._bag.fill(null);P._safe.fill(null);P._runeSlots=[[null,null,null],[null,null,null]];syncPlayerRunes();
+    return `<br>带回 ${saved} 件背包/符文物品，剩余装备已放回仓库，铜币已清零`;
+  }
+
+  function onOver(){
+    closeBag();
+    bagBtn.classList.add('hide');
+    ensureStash();
+    P.copper=0;
+    let kept=0;
+    for(const it of P._safe)kept+=stashItem(it);
+    P._bag.fill(null);P._safe.fill(null);P._runeSlots=[[null,null,null],[null,null,null]];syncPlayerRunes();
+    return kept?`<br>安全箱保住了 ${kept} 件物品并带回仓库（普通背包、镶嵌符文与铜币已丢失）`:`<br>普通背包、镶嵌符文与铜币全部丢失`;
+  }
+
+  function onKeyDown(e){
+    if(e.code==='KeyP'&&!e.repeat){
+      if(isOpen){closeBag();return true;}
+      if(P&&running&&!PAUSE&&!STNOPEN){openBag();return true;}
+    }
+    if(isOpen){
+      if(e.code==='Escape'||e.code==='KeyP'){closeBag();return true;}
+      return true;
+    }
+    return false;
+  }
+
+  function hudHtml(){
+    if(MODE==='camp'){
+      bagBtn.classList.add('hide');
+      return `仓库水晶 ${META.gem}`;
+    }
+    bagBtn.classList.toggle('hide',!running);
+    const cnt=P&&P._bag?P._bag.filter(Boolean).length:0;
+    return `背包水晶 ${P.bag} · <span style="color:#e8a060">铜币 ${P.copper||0}</span><br>药水 ${P.pot}（4）· 背包 ${cnt}/16（P）`;
+  }
+
+  return {
+    get open(){return isOpen;},
+    buildShop,onOpenStation,commitDepart,applyLoadout,onReset,
+    onKill,onChest,onDropPick,onExtract,onOver,onKeyDown,hudHtml,hasSpace,
+    openBag,closeBag,toggleBag,addItem,dropCopper,dropRune,rollRune,RUNE_DEF
+  };
+})();
+/* ===== [背包] 结束 ===== */
 loadArt().then(()=>{$('go').textContent='进入营地';reset();camera.position.set(P.x,30,P.z+15);});
 requestAnimationFrame(loop);
 window.__w={get S(){return S},get P(){return P},get Z(){return Z},get M(){return META},get C(){return camps},lvl(){P.pend++;openLevel();},A:AUDIO,SFX,MUSIC};
+
+/* ===== [祭坛] 开始 ===== */
+const ALTARS={
+  count:[6,8],
+  interactDist:2.8,
+  minSpacing:20,
+  minFromSpawn:18,
+  minFromExtract:8,
+  ruinShare:.5,
+  ruinDist:[6,12],
+  rerollBaseCost:50,
+  rerollMult:2,
+  beamHeight:11,
+  rarityInfo:{1:{n:'普通',c:'#e8e0d0'},2:{n:'稀有',c:'#6ab0ff'},3:{n:'史诗',c:'#d070ff'}},
+  // 越靠外圈（distFactor 0→1），稀有度越高
+  rarityByDist:[
+    {max:.35,w:[65,28,7]},
+    {max:.70,w:[35,45,20]},
+    {max:1.1,w:[12,43,45]}
+  ],
+  genericPool:['multi','pierce','split','home','size','rate','dmg'],
+  chargePool:['chargeFast','holdLong'],
+  chargeMix:['size','dmg'],
+  elRuneMap:{fire:'burnSpread',ice:'iceShard',thunder:'chainPlus',water:'wetLong'},
+  runes:{
+    multi:{n:'连射',d:r=>`投射物数量 +${r}（可镶嵌至法术槽）`},
+    pierce:{n:'穿透',d:r=>`穿透次数 +${r}`},
+    split:{n:'分裂',d:r=>`命中后分裂出 ${r+1} 颗小弹`},
+    home:{n:'追踪',d:r=>`弹道追踪强度 +${r*35}%`},
+    size:{n:'变大',d:r=>`法术体积与爆炸范围 +${r*25}%`},
+    rate:{n:'急速',d:r=>`施法速度 +${r*20}%`},
+    dmg:{n:'强化',d:r=>`法术伤害 +${r*25}%`},
+    chargeFast:{n:'蓄力加快',d:r=>`吟唱蓄力速度 +${r*25}%`},
+    holdLong:{n:'满蓄延长',d:r=>`满蓄保持窗口延长 +${(r*.8).toFixed(1)} 秒`},
+    burnSpread:{n:'灼烧扩散',el:'fire',d:r=>`【火】灼烧引爆时向周围 ${2+r} 格扩散灼烧`},
+    iceShard:{n:'碎冰溅射',el:'ice',d:r=>`【冰】命中或冻结时溅射 ${2+r*2} 枚冰片`},
+    chainPlus:{n:'连锁 +2',el:'thunder',d:r=>`【雷】静电连锁目标额外 +${r*2}`},
+    wetLong:{n:'潮湿延长',el:'water',d:r=>`【水】潮湿与减速持续时间 +${r*40}%`}
+  },
+  curses:[
+    {id:'blood_pact',n:'血祭契约',d:'所有伤害 +60%，生命上限 −30%',apply:p=>{
+      ensurePG(p);p.g.dmg+=.6;p.g.mhpMul-=.3;recalcAltarMhp(p);
+    }},
+    {id:'wind_brand',n:'疾风咒印',d:'移动速度 +25%，药水回复减半',apply:p=>{
+      ensurePG(p);p.g.ms+=.25;p.g.potMul=(p.g.potMul==null?1:p.g.potMul)*.5;
+    }},
+    {id:'glass_cannon',n:'玻璃大炮',d:'暴击率 +20%，受到的伤害 +30%',apply:p=>{
+      ensurePG(p);p.g.crit=(p.g.crit||0)+.2;p.g.dmgTaken=(p.g.dmgTaken||0)+.3;
+    }},
+    {id:'abyss_drain',n:'深渊汲取',d:'魔力回复 +80%、耗魔 −25%，生命上限 −20%',apply:p=>{
+      ensurePG(p);p.g.mpreg=(p.g.mpreg||0)+.8;p.g.mpcut=Math.min(.6,(p.g.mpcut||0)+.25);p.g.mhpMul-=.2;recalcAltarMhp(p);
+    }},
+    {id:'elem_surge',n:'元素狂潮',d:'元素叠层 +60%、伤害 +25%，移速 −15%',apply:p=>{
+      ensurePG(p);p.g.stack=(p.g.stack||0)+.6;p.g.dmg+=.25;p.g.ms-=.15;
+    }},
+    {id:'all_in',n:'孤注一掷',d:'伤害 +45%、暴击率 +12%，立刻失去当前一半生命',apply:p=>{
+      ensurePG(p);p.g.dmg+=.45;p.g.crit=(p.g.crit||0)+.12;p.hp=Math.max(1,Math.ceil(p.hp*.5));
+    }}
+  ],
+  types:{
+    power:{n:'力量祭坛',color:'#f0ece0',weight:30,desc:'通用强化符文三选一'},
+    element:{n:'元素祭坛',color:'#90c8ff',weight:20,desc:'与左右键元素契合的专属符文'},
+    charge:{n:'蓄力祭坛',color:'#7c6cff',weight:15,desc:'蓄力与强化符文三选一'},
+    greed:{n:'贪婪祭坛',color:'#ffd040',weight:15,activateCost:100,minRar:2,desc:'投入 100 铜币激活，必出稀有以上'},
+    trial:{n:'试炼祭坛',color:'#ff4444',weight:10,duration:30,eliteCount:[4,5],scaleMul:1.4,hpMul:4,minRar:3,desc:'30 秒内击败精英波次，必出史诗'},
+    curse:{n:'诅咒祭坛',color:'#9a30d8',weight:10,desc:'强力但带代价的祝福，立刻生效'}
+  }
+};
+
+let ALTAR_LIST=[],ALTAR_OPEN=null,ALTAR_UI=null,ALTAR_TRIAL_HUD=null;
+
+function ensurePG(p){
+  if(!p)return;
+  if(!p.g)p.g={dmg:0,ms:0,mhpMul:0};
+  if(typeof p.g.dmg!=='number')p.g.dmg=0;
+  if(typeof p.g.ms!=='number')p.g.ms=0;
+  if(typeof p.g.mhpMul!=='number')p.g.mhpMul=0;
+}
+function recalcAltarMhp(p){
+  if(!p)return;
+  const base=100+(META&&META.lv?META.lv.hp*20:0)+(p.g&&p.g.hp?p.g.hp:0);
+  const mul=Math.max(.2,1+(p.g&&p.g.mhpMul?p.g.mhpMul:0));
+  p.mhp=Math.max(10,Math.round(base*mul));
+  p.hp=Math.min(p.hp,p.mhp);
+}
+function getAltarCopper(){return P&&typeof P.copper==='number'?P.copper:0;}
+function spendAltarCopper(n){if(!P||getAltarCopper()<n)return false;P.copper-=n;return true;}
+function getAltarLoadoutEl(){
+  if(P&&P.loadout&&Array.isArray(P.loadout.el)&&P.loadout.el.length>=2)return P.loadout.el;
+  if(P&&P.slots&&P.slots[0]&&P.slots[1])return [P.slots[0].el||'arcane',P.slots[1].el||'arcane'];
+  return ['arcane','arcane'];
+}
+function getAltarColor(type){
+  if(type==='element'){
+    const el0=getAltarLoadoutEl()[0]||'arcane';
+    return (EL[el0]&&EL[el0].c)||ALTARS.types.element.color;
+  }
+  return ALTARS.types[type].color;
+}
+function pickAltarType(){
+  const entries=Object.entries(ALTARS.types);
+  const tot=entries.reduce((s,[,v])=>s+v.weight,0);
+  let r=Math.random()*tot;
+  for(const [k,v] of entries){r-=v.weight;if(r<=0)return k;}
+  return 'power';
+}
+function rollAltarRarity(distFactor,minRar=1){
+  if(minRar>=3)return 3;
+  const band=ALTARS.rarityByDist.find(b=>distFactor<=b.max)||ALTARS.rarityByDist[ALTARS.rarityByDist.length-1];
+  const w=[...band.w];
+  if(minRar===2)w[0]=0;
+  const tot=w[0]+w[1]+w[2];
+  let r=Math.random()*tot;
+  for(let i=0;i<3;i++){r-=w[i];if(r<=0)return i+1;}
+  return Math.max(minRar,1);
+}
+function shuffleArr(arr){
+  const a=arr.slice();
+  for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}
+  return a;
+}
+function rollAltarCards(al){
+  const type=al.type;
+  if(type==='curse'){
+    return shuffleArr(ALTARS.curses).slice(0,3).map(c=>({kind:'curse',curse:c}));
+  }
+  const minRar=ALTARS.types[type].minRar||1;
+  let ids=[];
+  if(type==='power'){
+    ids=shuffleArr(ALTARS.genericPool).slice(0,3);
+  }else if(type==='element'){
+    const els=[...new Set(getAltarLoadoutEl())];
+    const elRunes=els.map(e=>ALTARS.elRuneMap[e]).filter(Boolean);
+    const chosen=[...elRunes];
+    const fill=shuffleArr(ALTARS.genericPool).filter(id=>!chosen.includes(id));
+    while(chosen.length<3&&fill.length)chosen.push(fill.shift());
+    ids=shuffleArr(chosen.slice(0,3));
+  }else if(type==='charge'){
+    const ch=shuffleArr(ALTARS.chargePool);
+    const mx=shuffleArr(ALTARS.chargeMix);
+    const takeCh=Math.random()<.65?2:1;
+    ids=shuffleArr([...ch.slice(0,takeCh),...mx.slice(0,3-takeCh)]);
+  }else{
+    const allIds=Object.keys(ALTARS.runes);
+    ids=shuffleArr(allIds).slice(0,3);
+  }
+  return ids.map(id=>({kind:'rune',item:{type:'rune',id,rar:rollAltarRarity(al.distFactor,minRar)}}));
+}
+
+function initAltarUI(){
+  if(ALTAR_UI)return;
+  const st=document.createElement('style');
+  st.textContent=`
+#altarOv{position:absolute;inset:0;z-index:6;background:rgba(6,4,12,.82);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;box-sizing:border-box}
+#altarOv h2{margin:0;font-size:26px;text-shadow:2px 2px 0 #000;font-weight:normal}
+#altarSub{margin:0;font-size:14px;color:#c8b898;text-align:center}
+#altarCards{display:flex;gap:14px;flex-wrap:wrap;justify-content:center;max-width:720px}
+.acard{width:210px;min-height:152px;padding:14px;background:#141020;border:3px solid;cursor:pointer;position:relative;box-shadow:0 6px 0 #000;box-sizing:border-box}
+.acard:hover{transform:translateY(-4px)}
+.acard small{font-size:12px}.acard b{display:block;margin:8px 0;font-size:17px;color:#fff;font-weight:normal}.acard p{margin:0;font-size:13px;color:#c8b898;line-height:1.5}.acard kbd{position:absolute;right:8px;top:6px;font:13px FCPix,monospace;color:#807060}
+#altarBtns{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+#altarBtns button{font:inherit;font-size:15px;padding:8px 18px;border:none;cursor:pointer;box-shadow:inset 0 0 0 2px #5a3008,0 3px 0 #000}
+#altarReroll{background:#d8a030;color:#2a1608}
+#altarReroll:disabled{background:#4a3e30;color:#8a7a68;cursor:default}
+#altarClose{background:#3a3240;color:#e8d8b8;box-shadow:inset 0 0 0 2px #6a5a70,0 3px 0 #000!important}
+#altarWarn{min-height:20px;font-size:14px;color:#ff8070;text-shadow:1px 1px 0 #000}
+#altarTrial{position:absolute;left:50%;top:46px;transform:translateX(-50%);z-index:3;padding:4px 14px;background:rgba(40,8,8,.82);border:2px solid #ff5050;color:#ffd0c0;font-size:15px;text-shadow:1px 1px 0 #000;pointer-events:none;white-space:nowrap}
+@media (max-width:600px){.acard{width:min(86vw,290px);min-height:110px}}
+`;
+  document.head.appendChild(st);
+  const ov=document.createElement('div');
+  ov.id='altarOv';ov.className='hide';
+  ov.innerHTML=`<h2 id="altarT"></h2><p id="altarSub"></p><div id="altarCards"></div><div id="altarWarn"></div><div id="altarBtns"><button id="altarReroll"></button><button id="altarClose">离开（Esc）</button></div>`;
+  document.body.appendChild(ov);
+  const tr=document.createElement('div');
+  tr.id='altarTrial';tr.className='hide';
+  document.body.appendChild(tr);
+  ALTAR_UI=ov;ALTAR_TRIAL_HUD=tr;
+  $('altarClose').onclick=()=>closeAltar();
+  $('altarReroll').onclick=()=>rerollAltar();
+}
+
+function buildAltarMesh(al){
+  const col=getAltarColor(al.type);
+  const g=new THREE.Group();
+  g.position.set(al.x,0,al.z);
+  const stMat=LAM({map:imgTex('stone',true)||stoneTex()});
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(.95,1.18,.34,8),stMat);
+  base.position.y=.17;base.castShadow=base.receiveShadow=true;g.add(base);
+  const top=new THREE.Mesh(new THREE.CylinderGeometry(.62,.78,.42,8),stMat);
+  top.position.y=.55;top.castShadow=top.receiveShadow=true;g.add(top);
+  const beamMat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.26,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  const beam=new THREE.Mesh(new THREE.CylinderGeometry(.55,.72,ALTARS.beamHeight,12,1,true),beamMat);
+  beam.position.y=ALTARS.beamHeight/2+.2;g.add(beam);
+  const ringMat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.72,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.95,1.28,20),ringMat);
+  ring.rotation.x=-Math.PI/2;ring.position.y=.05;g.add(ring);
+  const cryMat=new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.92});
+  const cry=new THREE.Mesh(new THREE.OctahedronGeometry(.26,0),cryMat);
+  cry.position.y=1.45;g.add(cry);
+  world.add(g);
+  al.mesh={g,beam,beamMat,ring,ringMat,cry,cryMat};
+}
+
+function extinguishAltar(al){
+  al.used=true;
+  if(al.mesh){
+    al.mesh.beam.visible=false;
+    al.mesh.cry.visible=false;
+    al.mesh.ringMat.opacity=.08;
+    al.mesh.ringMat.color.set('#555555');
+  }
+}
+
+function clearAltars(){
+  ALTAR_LIST=[];
+  if(ALTAR_TRIAL_HUD)ALTAR_TRIAL_HUD.classList.add('hide');
+}
+
+function spawnAltars(){
+  initAltarUI();
+  clearAltars();
+  if(MODE!=='wild')return;
+  const target=RI(ALTARS.count[0],ALTARS.count[1]);
+  const C=MW/2;
+  const canPlace=(x,y,minSp)=>{
+    if(x<6||y<6||x>=MW-6||y>=MH-6)return false;
+    if(Math.hypot(x-C,y-C)<ALTARS.minFromSpawn)return false;
+    if(Math.hypot(x+.5-EX.x,y+.5-EX.z)<ALTARS.minFromExtract)return false;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      const idx=(y+dy)*MW+(x+dx);
+      if(solid[idx]||tile[idx]===WATER)return false;
+    }
+    for(const a of ALTAR_LIST)if(Math.hypot(a.x-(x+.5),a.z-(y+.5))<minSp)return false;
+    return true;
+  };
+  const placeAt=(x,y)=>{
+    const X=x+.5,Z=y+.5;
+    solid[y*MW+x]=1;
+    const type=pickAltarType();
+    const distFactor=Math.min(1,Math.hypot(X-C,Z-C)/(MW*.45));
+    const al={
+      id:ALTAR_LIST.length,type,x:X,z:Z,distFactor,
+      used:false,activated:type!=='greed'&&type!=='trial',
+      rerollCost:ALTARS.rerollBaseCost,cards:null,trial:null,
+      phase:R(0,6.28),mesh:null
+    };
+    buildAltarMesh(al);
+    ALTAR_LIST.push(al);
+  };
+  // 一半左右放在遗迹附近
+  const ruinWant=Math.round(target*ALTARS.ruinShare);
+  const shRuins=shuffleArr(ruins);
+  for(const [rx,ry] of shRuins){
+    if(ALTAR_LIST.length>=ruinWant)break;
+    for(let t=0;t<40;t++){
+      const ang=R(0,6.283),d=R(ALTARS.ruinDist[0],ALTARS.ruinDist[1]);
+      const x=Math.round(rx+Math.cos(ang)*d),y=Math.round(ry+Math.sin(ang)*d);
+      if(canPlace(x,y,ALTARS.minSpacing)){placeAt(x,y);break;}
+    }
+  }
+  // 其余放在野外偏僻处
+  for(let pass=0;pass<2&&ALTAR_LIST.length<target;pass++){
+    const minSp=pass===0?ALTARS.minSpacing:12;
+    for(let t=0;t<400&&ALTAR_LIST.length<target;t++){
+      const x=RI(8,MW-9),y=RI(8,MH-9);
+      if(camps.some(([cx,cy])=>Math.hypot(cx-x,cy-y)<8))continue;
+      if(canPlace(x,y,minSp))placeAt(x,y);
+    }
+  }
+}
+
+function nearAltar(){
+  if(MODE!=='wild'||!P||P.hp<=0)return null;
+  let best=null,bd=ALTARS.interactDist;
+  for(const al of ALTAR_LIST){
+    if(al.used)continue;
+    const d=Math.hypot(al.x-P.x,al.z-P.z);
+    if(d<bd){bd=d;best=al;}
+  }
+  return best;
+}
+
+function nearAltarHint(){
+  const al=nearAltar();
+  if(!al)return null;
+  const cfg=ALTARS.types[al.type];
+  if(al.type==='trial'&&al.trial&&al.trial.active){
+    const alive=al.trial.mobs.filter(m=>m.hp>0).length;
+    return {n:`试炼进行中：剩余 ${alive} 只（${Math.ceil(al.trial.timeLeft)}s）`,raw:true};
+  }
+  if(al.type==='trial'&&!al.activated)return {n:`${cfg.n}（开启试炼）`};
+  if(al.type==='trial'&&al.trial&&al.trial.done)return {n:`${cfg.n}（领取史诗奖励）`};
+  if(al.type==='greed'&&!al.activated)return {n:`${cfg.n}（${cfg.activateCost} 铜币激活）`};
+  return {n:cfg.n};
+}
+
+function startTrialAltar(al){
+  const cfg=ALTARS.types.trial;
+  const count=RI(cfg.eliteCount[0],cfg.eliteCount[1]);
+  const mobs=[];
+  for(let i=0;i<count;i++){
+    const a=(i/count)*6.283+R(-.3,.3),d=R(3.5,6.5);
+    const pt=freeNear(al.x+Math.cos(a)*d,al.z+Math.sin(a)*d,2.5)||freeNear(al.x,al.z,7);
+    if(!pt)continue;
+    const k=PICK(['goblin','gob_blade','gob_blade','gob_kid']);
+    const g=mkGob(k,pt[0],pt[1],{hm:cfg.hpMul});
+    g.a.k*=cfg.scaleMul;
+    g.a.sh.scale.setScalar(g.a.k*1.2);
+    g.r*=1.3;
+    alertZ(g);
+    mobs.push(g);
+  }
+  al.activated=true;
+  al.trial={active:true,done:false,failed:false,timeLeft:cfg.duration,total:mobs.length,mobs};
+  ringFx(al.x,al.z,cfg.color);
+  AUDIO.sfx('wave_horn');
+  say(`试炼开始！${cfg.duration} 秒内击败 ${mobs.length} 只精英！`);
+}
+
+function interactAltar(){
+  if(MODE!=='wild'||!running||PAUSE||STNOPEN)return false;
+  if(typeof BAG_SYS!=='undefined'&&BAG_SYS.open)return false;
+  const al=nearAltar();
+  if(!al)return false;
+  if(al.type==='greed'&&!al.activated){
+    const cost=ALTARS.types.greed.activateCost;
+    if(!spendAltarCopper(cost)){
+      AUDIO.sfx('no_mp');
+      say(`铜币不足（需要 ${cost} 铜币，当前 ${getAltarCopper()}）`);
+      return true;
+    }
+    al.activated=true;
+    ringFx(al.x,al.z,ALTARS.types.greed.color);
+    say(`花费 ${cost} 铜币，激活了贪婪祭坛！`);
+  }else if(al.type==='trial'){
+    if(!al.activated){startTrialAltar(al);return true;}
+    if(al.trial&&al.trial.active){say('请先击败所有试炼精英！');return true;}
+    if(!al.trial||!al.trial.done)return true;
+  }
+  openAltar(al);
+  return true;
+}
+
+function openAltar(al){
+  initAltarUI();
+  if(!al.cards)al.cards=rollAltarCards(al);
+  ALTAR_OPEN=al;
+  PAUSE=true;keys={};mouse.down=false;
+  if(P)P.ch=-1;
+  AUDIO.stopLoops();
+  AUDIO.sfx('upgrade');
+  renderAltarUI('');
+  ALTAR_UI.classList.remove('hide');
+}
+
+function closeAltar(silent){
+  if(!ALTAR_OPEN&&!silent)return;
+  ALTAR_OPEN=null;
+  if(ALTAR_UI)ALTAR_UI.classList.add('hide');
+  if(!silent){
+    if(P&&P.pend>0)openLevel();
+    else PAUSE=false;
+  }
+}
+
+function renderAltarUI(warn){
+  const al=ALTAR_OPEN;if(!al)return;
+  const cfg=ALTARS.types[al.type],col=getAltarColor(al.type);
+  $('altarT').textContent=cfg.n;
+  $('altarT').style.color=col;
+  $('altarSub').textContent=`${cfg.desc}　｜　当前铜币：${getAltarCopper()}`;
+  $('altarWarn').textContent=warn||'';
+  $('altarCards').innerHTML=al.cards.map((c,i)=>{
+    if(c.kind==='curse'){
+      return `<div class="acard" data-i="${i}" style="border-color:${col}"><small style="color:${col}">诅咒 · 立刻生效</small><b>${c.curse.n}</b><p>${c.curse.d}</p><kbd>${i+1}</kbd></div>`;
+    }
+    const it=c.item,ri=ALTARS.rarityInfo[it.rar]||ALTARS.rarityInfo[1],rn=ALTARS.runes[it.id]||{n:it.id,d:()=>''};
+    return `<div class="acard" data-i="${i}" style="border-color:${ri.c}"><small style="color:${ri.c}">${ri.n} · 符文</small><b>${rn.n}</b><p>${rn.d(it.rar)}</p><kbd>${i+1}</kbd></div>`;
+  }).join('');
+  for(const el of $('altarCards').querySelectorAll('.acard')){
+    el.onclick=()=>pickAltarCard(+el.dataset.i);
+  }
+  const rb=$('altarReroll');
+  rb.textContent=`重随（${al.rerollCost} 铜币）`;
+  rb.disabled=getAltarCopper()<al.rerollCost;
+}
+
+function rerollAltar(){
+  const al=ALTAR_OPEN;if(!al)return;
+  if(!spendAltarCopper(al.rerollCost)){
+    AUDIO.sfx('no_mp');
+    renderAltarUI(`铜币不足（需要 ${al.rerollCost} 铜币）`);
+    return;
+  }
+  al.rerollCost=Math.round(al.rerollCost*ALTARS.rerollMult);
+  al.cards=rollAltarCards(al);
+  AUDIO.sfx('pick_sp');
+  renderAltarUI('');
+}
+
+function pickAltarCard(idx){
+  const al=ALTAR_OPEN;if(!al||!al.cards||!al.cards[idx])return;
+  const c=al.cards[idx];
+  if(c.kind==='curse'){
+    c.curse.apply(P);
+    AUDIO.sfx('upgrade');
+    ringFx(al.x,al.z,getAltarColor(al.type));
+    say(`已接受诅咒：${c.curse.n}`);
+    extinguishAltar(al);
+    closeAltar();
+    return;
+  }
+  const item={type:'rune',id:c.item.id,rar:c.item.rar};
+  const rn=ALTARS.runes[item.id]||{n:item.id};
+  const ri=ALTARS.rarityInfo[item.rar]||ALTARS.rarityInfo[1];
+  if(window.GAME&&typeof window.GAME.addItem==='function'){
+    const ok=window.GAME.addItem(item);
+    if(ok===false){
+      AUDIO.sfx('no_mp');
+      const tip='背包已满！请先按 Esc 去整理背包，再回来选择';
+      say(tip);
+      renderAltarUI(tip);
+      return;
+    }
+    AUDIO.sfx('pick_sp');
+    say(`获得 ${ri.n}符文：${rn.n}`);
+  }else{
+    AUDIO.sfx('pick_sp');
+    say(`获得 ${ri.n}符文：${rn.n}（背包接口未就绪）`);
+  }
+  ringFx(al.x,al.z,getAltarColor(al.type));
+  extinguishAltar(al);
+  closeAltar();
+}
+
+function tickAltars(dt){
+  if(MODE!=='wild'||!ALTAR_LIST.length){
+    if(ALTAR_TRIAL_HUD)ALTAR_TRIAL_HUD.classList.add('hide');
+    return;
+  }
+  let activeTrial=null;
+  const el0Col=getAltarColor('element');
+  for(const al of ALTAR_LIST){
+    if(!al.used&&al.mesh){
+      al.phase+=dt;
+      const pulse=al.trial&&al.trial.active?7:3;
+      al.mesh.beamMat.opacity=(al.trial&&al.trial.active?.34:.22)+Math.sin(al.phase*pulse)*.08;
+      al.mesh.cry.position.y=1.45+Math.sin(al.phase*2.5)*.14;
+      al.mesh.cry.rotation.y+=dt*(al.trial&&al.trial.active?3.2:1.2);
+      if(al.type==='element'){
+        al.mesh.beamMat.color.set(el0Col);
+        al.mesh.ringMat.color.set(el0Col);
+        al.mesh.cryMat.color.set(el0Col);
+      }
+    }
+    if(al.trial&&al.trial.active){
+      al.trial.timeLeft-=dt;
+      const alive=al.trial.mobs.filter(m=>m.hp>0).length;
+      if(alive===0){
+        al.trial.active=false;al.trial.done=true;
+        AUDIO.sfx('upgrade');
+        ringFx(al.x,al.z,ALTARS.types.trial.color);
+        say('试炼完成！靠近试炼祭坛按 F 领取史诗符文');
+      }else if(al.trial.timeLeft<=0){
+        al.trial.active=false;al.trial.failed=true;
+        extinguishAltar(al);
+        say('试炼超时，试炼祭坛熄灭了……');
+      }else{
+        activeTrial={alive,total:al.trial.total,timeLeft:al.trial.timeLeft};
+      }
+    }
+  }
+  if(ALTAR_TRIAL_HUD){
+    if(activeTrial){
+      ALTAR_TRIAL_HUD.classList.remove('hide');
+      ALTAR_TRIAL_HUD.textContent=`试炼祭坛：剩余 ${activeTrial.alive}/${activeTrial.total} 只 · ${Math.max(0,activeTrial.timeLeft).toFixed(1)}s`;
+    }else{
+      ALTAR_TRIAL_HUD.classList.add('hide');
+    }
+  }
+}
+
+addEventListener('keydown',e=>{
+  if(e.target&&e.target.tagName==='INPUT')return;
+  if(ALTAR_OPEN){
+    if(e.code==='KeyN')return;
+    e.stopImmediatePropagation();
+    if(e.code==='Escape'){e.preventDefault();closeAltar();return;}
+    const n=+e.code.replace('Digit','');
+    if(n>=1&&n<=3){e.preventDefault();pickAltarCard(n-1);return;}
+    return;
+  }
+  if(e.code==='KeyF'&&running&&!PAUSE&&!STNOPEN&&MODE==='wild'){
+    if(typeof BAG_SYS!=='undefined'&&BAG_SYS.open)return;
+    if(interactAltar()){e.stopImmediatePropagation();e.preventDefault();}
+  }
+},true);
+
+if(window.__w){
+  Object.defineProperty(window.__w,'altars',{get:()=>ALTAR_LIST});
+  window.__w.ALTARS=ALTARS;
+}
+/* ===== [祭坛] 结束 ===== */
 </script>
 </body></html>
