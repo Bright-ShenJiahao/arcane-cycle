@@ -85,3 +85,10 @@
 - 小地图永久探索雾、地形/营地/祭坛/宝箱/撤离点/事件与 Boss 标记，暴走敌人红点；M 或点击放大/关闭，竖屏缩小并调整 HUD。事件仅上方文字、音效及地图标记，禁用镜头震动、受伤全屏红闪和暴走整屏染色。
 - 调试新增：召唤追猎队、点燃附近的树、跳到 5 分钟事件、召唤 Boss、触发暴走 60 秒、开全部撤离点、点亮小地图。修复掉落物与玩家完全重合时不能拾取及吸附越过玩家的问题。
 - 仅完成要求的基本浏览器检查（本地 Chrome 文件模式）：页面打开及控制台无报错；营地受击全营追击；实际二段法术树木晃动且第三击断裂；火系燃烧后焦树；Boss 挥锤预警、死亡碎片掉落，拾取后全图追击；六秒撤离成功；小地图显示及竖屏布局查看。未运行额外测试或代码审查。
+
+## 地图素材（props2，2026-12-04 已切图入图集，代码待用）
+- 军营围墙：wall_h / wall_h2 / wall_h_broken（横段，宽约 166px）、gate_h / gate_h_open（横门，宽 2 段）、wall_v / wall_v2 / wall_v_broken（竖段，高 240px）、gate_v / gate_v_open（竖门，高约 2 段）、corner_tl/tr/bl/br（转角）、gwatch（哥布林瞭望塔，弓手站顶）
+- 废墟：r_pillar、r_pillar_broken、r_pillar_fallen、r_statue、r_stele、r_arch、rwall_h、rwall_h2、rwall_h_low、rwall_v、rwall_v_low、rwall_corner、r_tile、r_rubble、r_stairs、r_fountain、r_statue_fallen、r_rune（r_tile、r_rune 是平铺地面）
+- 伐木场：logpile、chopblock、sawhorse、woodstack、wheelbarrow；矿坑：mine、minecart、orepile、minebeam、tools
+- 哥布林营地：g_tent、g_barracks、g_chieftent、g_roast、g_rack、g_totem、g_dummy、g_meatrack、g_pot、g_crates、g_barrel、g_bones、g_bedroll、g_banner、g_loot
+- 注意：AI 出的墙段宽度不完全一致（横段 166～182px），拼接时按格子等距摆放、允许轻微重叠，不要按图片宽度排
