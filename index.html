@@ -136,7 +136,7 @@ function cloudTick(dt){const on=MODE==='camp';const N=CAMP_N;if(!CLOUDS){if(!on)
  for(const m of CLOUDS.children){const u=m.userData;if(u.tw){u.ph+=dt*u.sp;m.material.opacity=u.lo+(1-u.lo)*(.5+.5*Math.sin(u.ph));}}
  // 流星：每隔几秒从外圈斜着划过，拖尾渐隐
  METT-=dt;if(METT<=0){METT=2.5+Math.random()*4;const q=document.createElement('canvas');q.width=64;q.height=2;const qg=q.getContext('2d'),lg=qg.createLinearGradient(0,0,64,0);lg.addColorStop(0,'rgba(255,255,255,0)');lg.addColorStop(.85,'rgba(210,225,255,.8)');lg.addColorStop(1,'#ffffff');qg.fillStyle=lg;qg.fillRect(0,0,64,2);const tt=new THREE.CanvasTexture(q);
-  const m=new THREE.Mesh(new THREE.PlaneGeometry(6,.12),new THREE.MeshBasicMaterial({map:tt,transparent:true,fog:false,depthWrite:false,blending:THREE.AdditiveBlending}));m.rotation.x=-Math.PI/2;let x,z;do{x=-30+Math.random()*(N+60);z=-30+Math.random()*(N+60);}while(x>-4&&x<N+4&&z>-4&&z<N+4);const ang=-.5-Math.random()*.6;m.rotation.z=-ang;m.position.set(x,-4.5,z);m.userData={vx:Math.cos(ang)*22,vz:-Math.sin(ang)*22,life:.9};m.renderOrder=-1;scene.add(m);METEORS.push(m);}
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(6,.12),new THREE.MeshBasicMaterial({map:tt,transparent:true,fog:false,depthWrite:false,blending:THREE.AdditiveBlending}));m.rotation.x=-Math.PI/2;let x,z;do{x=-30+Math.random()*(N+60);z=-30+Math.random()*(N+60);}while(x>-4&&x<N+4&&z>-4&&z<N+4);const vx=R(-14,14),vz=R(18,24);m.rotation.z=-Math.atan2(vz,vx);m.position.set(x,-4.5,z);m.userData={vx,vz,life:.9};m.renderOrder=-1;scene.add(m);METEORS.push(m);}
  for(let i=METEORS.length-1;i>=0;i--){const m=METEORS[i],u=m.userData;u.life-=dt;m.position.x+=u.vx*dt;m.position.z+=u.vz*dt;m.material.opacity=Math.min(1,u.life*2);if(u.life<=0){scene.remove(m);m.geometry.dispose();m.material.map.dispose();m.material.dispose();METEORS.splice(i,1);}}}
 function mistTick(dt){if(!MISTW)MISTW=new THREE.Color('#ffffff');const on=MODE==='wild'&&S&&S.weather==='mist';if(!MISTP){if(!on)return;MISTP=[];const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d'),gr=g.createRadialGradient(32,32,0,32,32,32);gr.addColorStop(0,'rgba(255,255,255,.9)');gr.addColorStop(.5,'rgba(255,255,255,.35)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,64,64);const t=new THREE.CanvasTexture(c);
   for(let i=0;i<18;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,opacity:0,color:'#dfe6ee'}));m.rotation.x=-Math.PI/2;const sc=8+Math.random()*10;m.scale.set(sc,sc*.6,1);m.position.set(P.x+(Math.random()-.5)*44,1.2+Math.random()*1.5,P.z+(Math.random()-.5)*36);m.userData.v=.4+Math.random()*.6;m.userData.ph=Math.random()*6;scene.add(m);MISTP.push(m);}}
@@ -249,9 +249,9 @@ function buildWorld(){
   // 树
   const caster=(geo,x,y,z)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));m.position.set(x,y,z);m.castShadow=true;world.add(m);return m;};
   const barkT=imgTex('bark',true),trunkM=LAM(barkT?{map:barkT}:{color:'#5a3a20'}),shM=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
-  const leafSpr=(n,x,y,z,w,tint)=>{const im=TXI[n];if(!im)return;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:imgTex(n),alphaTest:.1,transparent:true,color:tint}));sp.center.set(.5,0);const hh=w*im.height/im.width;sp.scale.set(w,hh,1);sp.position.set(x,y,z);world.add(sp);if(y+hh>1.5)OCC.push({s:sp,x,z,w,h:y+hh,o:1});};
+  const leafSpr=(n,x,y,z,w,tint)=>{const im=TXI[n];if(!im)return;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:imgTex(n),alphaTest:.1,transparent:true,color:tint}));sp.center.set(.5,0);const hh=w*im.height/im.width;sp.scale.set(w,hh,1);sp.position.set(x,y,z);world.add(sp);if(y+hh>1.5||MODE==='camp')OCC.push({s:sp,x,z,w,h:y+hh,o:1,soft:MODE==='camp'&&y+hh<1.5});};
   // 整棵树贴片（树干+树冠一张图），原 3D 几何体只投影子
-  const treeSpr=(n,X,Z,h,tint)=>{const fr=PROP[n][0],w=h*fr.w/fr.h;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fr.t,alphaTest:.1,transparent:true,color:tint}));sp.center.set(.5,0);sp.scale.set(w,h,1);sp.position.set(X,0,Z);world.add(sp);if(h>1.5)OCC.push({s:sp,x:X,z:Z,w,h,o:1});};
+  const treeSpr=(n,X,Z,h,tint)=>{const fr=PROP[n][0],w=h*fr.w/fr.h;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fr.t,alphaTest:.1,transparent:true,color:tint}));sp.center.set(.5,0);sp.scale.set(w,h,1);sp.position.set(X,0,Z);world.add(sp);if(h>1.5||MODE==='camp')OCC.push({s:sp,x:X,z:Z,w,h,o:1,soft:MODE==='camp'&&h<1.5});};
   for(const [x,y,pine] of trees){const X=x+.5,Z=y+.5,tn=PICK(['#b8c4d0','#a8b8c8','#c0ccd4']);
     if(PROP){let n,h;if(pine){n=Math.random()<.6?'pine_t':'pine_s';h=n==='pine_t'?R(4.6,5.6):R(3.4,4);}else{const r=Math.random();n=r<.08?'tree_autumn':r<.45?'tree_l':r<.8?'tree_m':'tree_s';h={tree_l:R(4.4,5.2),tree_m:R(3.6,4.2),tree_s:R(2.4,2.9),tree_autumn:R(4,4.6)}[n];}
       treeSpr(n,X,Z,h,tn);caster(new THREE.CylinderGeometry(.15,.2,h*.35,5),X,h*.17,Z);caster(pine?new THREE.ConeGeometry(h*.25,h*.7,7):new THREE.IcosahedronGeometry(h*.24,0),X,pine?h*.55:h*.62,Z);continue;}
@@ -265,7 +265,7 @@ function buildWorld(){
   const rockM=LAM({color:'#7a786e',flatShading:true}),stM=LAM({map:imgTex('stone',true)||stoneTex()}),mossM=LAM({color:'#5a7a44'});
   const hideM=LAM({map:imgTex('hide',true)||hideTex(),flatShading:true}),woodM=LAM({map:imgTex('wood',true)||woodTex()}),flagM=LAM({color:'#8a2020',side:THREE.DoubleSide});
   FIREA.length=0;const shM2=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
-  const SP2=PROP?(n,x,z,h,o={})=>{const fr=PROP[n][o.i||0],w=h*fr.w/fr.h;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fr.t,alphaTest:.1,transparent:true,color:o.tint||'#c4ccd8'}));sp.center.set(.5,0);sp.scale.set(w,h,1);sp.position.set(x,o.y||0,z);world.add(sp);if(h>=1.5&&!o.noOcc)OCC.push({s:sp,x,z,w,h,o:1});return sp;}:null;
+  const SP2=PROP?(n,x,z,h,o={})=>{const fr=PROP[n][o.i||0],w=h*fr.w/fr.h;const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:fr.t,alphaTest:.1,transparent:true,color:o.tint||'#c4ccd8'}));sp.center.set(.5,0);sp.scale.set(w,h,1);sp.position.set(x,o.y||0,z);world.add(sp);const soft=MODE==='camp'&&['reeds','wrock','rock_small','rock_mid','rock_big','spike','mush'].includes(n);if(soft||h>=1.5&&!o.noOcc)OCC.push({s:sp,x,z,w,h,o:1,soft});return sp;}:null;
   for(const [x,y,s] of rocks){const X=x+.5,Z=y+.5;if(SP2){const n=s>.95?'rock_big':s>.75?'rock_mid':Math.random()<.5?'spike':'rock_mid';SP2(n,X,Z,{rock_big:1.7,rock_mid:1.1,spike:1.8}[n]);caster(new THREE.DodecahedronGeometry(s*.8,0),X,s*.4,Z);continue;}
     const m=new THREE.Mesh(new THREE.DodecahedronGeometry(s,0),rockM);m.position.set(X,s*.45,Z);m.rotation.set(R(0,3),R(0,3),R(0,3));m.scale.y=.7;m.castShadow=m.receiveShadow=true;world.add(m);}
   for(const [x,y,h] of pillars){const X=x+.5,Z=y+.5;if(SP2){const n=h>2.6?'pillar':h>1.8?'pillar_broken':'pillar_fallen',hh={pillar:4,pillar_broken:2.8,pillar_fallen:1.2}[n];SP2(n,X,Z,hh);caster(new THREE.CylinderGeometry(.4,.45,hh,6),X,hh/2,Z);continue;}
@@ -321,18 +321,19 @@ function campLayout(set,trees,rocks){const C=18;
   for(let y=C+6;y<MH-3;y++)for(let x=C-1;x<=C+1;x++)set(x,y,DIRT);
   for(let y=4;y<9;y++)for(let x=C-3;x<=C+3;x++)set(x,y,ROCKY);
   for(let y=1;y<MH-1;y++)for(let x=1;x<MW-1;x++){const e=Math.min(x,y,MW-1-x,MH-1-y);if(e<4&&Math.random()<(e<2?.75:.35)&&!(Math.abs(x-C)<2&&y>MH-6)){trees.push([x,y,Math.random()<.5]);solid[y*MW+x]=1;}}
+  for(const [x,z] of rocks)solid[z*MW+x]=0;
   fires.push([C+.5,C+.5]);solid[C*MW+C]=1;}
 const CAMPSPR={},CAMPFL=[],CAMPLANT=[],TWU=.025;
 function buildStations(SP2){for(const k in CAMPSPR)delete CAMPSPR[k];CAMPLANT.length=0;CAMPFL.length=0;const st=(id,n,x,y,spr,h,txt)=>{if(SP2&&spr){const xs=Array.isArray(spr)?spr:[[spr,0,0,h]];for(const [sn,dx,dz,hh] of xs){const sp=SP2(sn,x+.5+dx,y+.5+dz,hh);if(sn==='fountain'||sn==='store'||/^tower\d$/.test(sn))CAMPSPR[id]={sp,sn};}}solid[y*MW+x]=1;STN.push({id,n,x:x+.5,z:y+.5,txt});};
   st('tower','法师塔',18,7,PROP&&PROP.tower1?[['tower'+Math.max(1,Math.min(3,towerLevel()||1)),0,0,PROP['tower'+Math.max(1,Math.min(3,towerLevel()||1))][0].h*TWU]]:[['pillar',-2,0,4.4],['pillar',2,0,4.4],['pillar_broken',-1.2,-1.2,3],['pillar_broken',1.2,-1.2,3],['statue',0,0,3.4]],0,'学元素、学法术、升级法师塔');
-  solid[7*MW+16]=solid[7*MW+20]=1;
+
   st('fountain','精灵喷泉',11,15,PROP&&PROP.fountain?'fountain':'well',3.4,'每项最多 5 级，强化永久保留');
   st('store','仓库',25,22,PROP&&PROP.store?'store':'crates',2,'');
-  if(SP2){if(PROP.fire_base&&PROP.flame){SP2('fire_base',18.5,18.5,1.25,{noOcc:1,tint:'#ffffff'});CAMPFL.push(SP2('flame',18.5,18.62,1.9,{noOcc:1,tint:'#ffffff',y:.2}));}else FIREA.push(SP2('fire',18.5,18.5,1.3,{noOcc:1,tint:'#ffffff'}));if(PROP.lantern)for(const [lx,lz] of [[14.5,13.5],[22.5,13.5],[13,21],[24,21],[16,26.5],[21,26.5],[18.5,11]]){const sp=SP2('lantern',lx,lz,.95,{noOcc:1,y:1.3,tint:'#ffffff'});sp.userData.y0=1.3;sp.userData.ph=Math.random()*6;CAMPLANT.push(sp);}
+  if(SP2){if(PROP.fire_base&&PROP.flame){SP2('fire_base',18.5,18.5,1.25,{noOcc:1,tint:'#ffffff'});CAMPFL.push(SP2('flame',18.5,18.62,1.9,{noOcc:1,tint:'#ffffff',y:.2}));}else FIREA.push(SP2('fire',18.5,18.5,1.3,{noOcc:1,tint:'#ffffff'}));if(PROP.lantern)for(const [lx,lz] of [[15.5,10.5],[21.5,10.5],[15.5,13],[21.5,13],[15.5,15.5],[21.5,15.5]]){const sp=SP2('lantern',lx,lz,.95,{noOcc:1,y:1.3,tint:'#ffffff'});sp.userData.y0=1.3;sp.userData.ph=Math.random()*6;CAMPLANT.push(sp);}
    for(let x=-.6;x<MW+.8;x+=1.15){const pine=Math.random()<.5,n=pine?(Math.random()<.6?'pine_t':'pine_s'):(['tree_l','tree_m','tree_autumn'][Math.random()*3|0]);SP2(n,x+R(-.2,.2),MH-.12+R(0,.08),R(3.8,5),{noOcc:1});}
    for(let x=-.6;x<MW+.8;x+=1.6){if(Math.abs(x-18.5)<2.5)continue;SP2(Math.random()<.5?'pine_t':'tree_l',x+R(-.3,.3),MH-1.05,R(4,5));}}
 
-  STN.push({id:'portal',n:'传送法阵',x:CAMP_PORTAL[0],z:CAMP_PORTAL[1],txt:''});}
+  STN.push({id:'portal',n:'传送法阵',x:CAMP_PORTAL[0],z:CAMP_PORTAL[1],txt:''});syncTowerBounds();}
 const solidAt=(x,z)=>{const i=x|0,j=z|0;return i<0||j<0||i>=MW||j>=MH||cellBlocked(j*MW+i);};
 const hitWall=(x,z,r)=>solidAt(x-r,z-r)||solidAt(x+r,z-r)||solidAt(x-r,z+r)||solidAt(x+r,z+r);
 function moveBody(o,dx,dz){if(!hitWall(o.x+dx,o.z,o.r))o.x+=dx;if(!hitWall(o.x,o.z+dz,o.r))o.z+=dz;}
@@ -982,7 +983,7 @@ function loopSplash(t){const f=$('loopFx');$('loopTxt').innerHTML=t;f.style.opac
 function enterCamp(){if(DIED){DIED=0;loopSplash(`第 ${META.loop} 次轮回<br><small style="font-size:16px;color:#8090a0">你在塔下醒来</small>`);}MODE='camp';MW=MH=CAMP_N;AUDIO.stopLoops();AUDIO.playBgm('camp');$('ov').classList.add('hide');$('camp').classList.add('hide');STNOPEN=null;reset();P.x=18.5;P.z=22.5;unstick(P);drawBar(1);running=true;say(`第 ${META.loop||1} 次轮回 · 走到建筑前按 F`);}
 $('depart').onclick=()=>{if(!HERO)return;if(!departure)planDeparture();const ld=BAG_SYS.commitDepart();S.tod0=departure.tod0;S.weather=departure.weather;MODE='wild';MW=MH=WILD_N;$('camp').classList.add('hide');STNOPEN=null;reset();BAG_SYS.applyLoadout(ld);drawBar(1);running=true;AUDIO.playBgm('wild');say('搜宝箱，找蓝色光柱撤离！');};
 function reset(){
-  AUDIO.stopLoops();clearSpellObstacles();
+  AUDIO.stopLoops();clearSpellObstacles();clearArcane();resetCampDetails();
   for(const z of Z)dropActor(z.a);for(const b of B)scene.remove(b.s,...b.tr);for(const f of FX)scene.remove(f.s);for(const d of DROPS)scene.remove(d.s);
   for(const q of ZONES)scene.remove(q.m);ZONES.length=0;PAUSE=false;if(typeof closeAltar==='function')closeAltar(true);Z=[];B=[];FX=[];DROPS=[];EV.length=0;FLOW=null;flowT=0;NUMS.length=0;SPKS.length=0;for(const g of RINGS)scene.remove(g.m);RINGS.length=0;buildWorld();makeFires();resetCampFire();
   if(P)dropActor(P.a);
@@ -1028,8 +1029,8 @@ const CFG={charge:[.4,.9,1.5],hold:2,slow:.55,cost:[4,10,20,32],cd:.34,
  scrolls:{nova:{n:'冰霜新星',el:'ice',cost:18,cd:8,r:4.8,dmg:30,freeze:2.5},storm:{n:'雷暴',el:'thunder',cost:22,cd:10,r:2.6,dmg:38,bolts:7},flame:{n:'火焰地面',el:'fire',cost:18,cd:9,r:2.6,dmg:16,duration:6}},
  items:{bomb:{n:'魔法炸弹',icon:'✹',r:4,dmg:110,delay:.35,kb:10},shield:{n:'护盾卷轴',icon:'◇',duration:3,r:5,kb:18},recall:{n:'回城卷轴',icon:'⌂',duration:10}},zoneTick:.4,meteorGround:4,stormGap:.14};
 const DEFAULT_LOADOUT={el:['fire','ice'],scrolls:[null,null],items:[]};
-const EL={arcane:{n:'奥术',c:'#90c8ff',si:0},fire:{n:'火',c:'#ff8a40',si:4},ice:{n:'冰',c:'#a8e8ff',si:1},thunder:{n:'雷',c:'#fff080',si:3},water:{n:'水',c:'#40e0d0',si:2},earth:{n:'土',c:'#c9a04e',si:4}};
-const SPELLS={...CFG.scrolls,fire:{n:'火球'},ice:{n:'冰锥'},thunder:{n:'电弧弹'},water:{n:'水弹'},earth:{n:'石弹'}};
+const EL={arcane:{n:'奥术',c:'#b6b5ff',si:0},fire:{n:'火',c:'#ff8a40',si:4},ice:{n:'冰',c:'#a8e8ff',si:1},thunder:{n:'雷',c:'#fff080',si:3},water:{n:'水',c:'#40e0d0',si:2},earth:{n:'土',c:'#c9a04e',si:4}};
+const SPELLS={...CFG.scrolls,arcane:{n:'奥术飞弹'},fire:{n:'火球'},ice:{n:'冰锥'},thunder:{n:'电弧弹'},water:{n:'水弹'},earth:{n:'石弹'}};
 const SLOTKEY=['左键','右键','Q','E'],CHG=1.5;
 let PAUSE=false,CASTID=0,HSTOK=-1,BIGCAST=false;
 const EV=[],ZONES=[],later=(t,fn)=>EV.push({t,fn});
@@ -1086,19 +1087,21 @@ function boom(b){const o=b.o;AUDIO.sfx(BOOM_SFX[EL[o.el||'arcane'].si]);if(o.boo
 
 /* 固定点按与 45 个蓄力法术。每种形态共用命中、符文和元素反应结算。 */
 const SPELL_POOLS={
+ arcane:[[['追踪飞弹（3 发）','seek3'],['闪现','blink'],['奥术护盾','arcshield']],[['时间减缓','slowtime'],['法力漩涡','manavortex'],['镜像','mirror']],[['奥术风暴','arcanestorm'],['放逐','banish'],['奥术巨像','colossus']]],
  fire:[[['三连火球','triple'],['爆裂弹','burst'],['火星连射','sparks']],[['火焰地面','flame'],['火墙','firewall'],['火焰新星','firenova']],[['大火球','bigfire'],['陨石','meteor'],['火龙卷','firetornado']]],
  ice:[[['穿透冰枪','icelance'],['回旋冰刃','iceblade'],['冰片散射','icefan']],[['冰霜新星','frostnova'],['冰棘之路','icepath'],['寒冰地面','iceground']],[['冰封领域','domain'],['暴风雪','blizzard'],['绝对零度','zero']]],
  thunder:[[['雷光束','beam'],['球状闪电','ball'],['闪电链','chain']],[['落雷','bolt'],['雷暴云','cloud'],['电网','grid']],[['雷霆冲击','shock'],['天罚','judgement'],['雷神之锤','hammer']]],
  water:[[['水柱','jet'],['水刃','waterblade'],['泡泡','bubble']],[['漩涡','vortex'],['潮汐环','tide'],['激流','stream']],[['海啸','tsunami'],['水龙','dragon'],['大漩涡','maelstrom']]],
  earth:[[['石墙','wall'],['地刺','spikes'],['落石','rock']],[['石柱阵','pillars'],['流沙','sand'],['震地','quake']],[['巨石滚落','boulder'],['石之堡垒','fortress'],['地裂','fissure']]]
 };
-const MAGIC={learnCost:[20,40,70],tapDmg:{fire:23,ice:21,thunder:24,water:20,earth:42},tapCd:{earth:.7},damage:[0,52,90,160],radius:[1,2.4,3.8,5],duration:[0,2,4,5],blockTime:[0,1.5,1.8,2],tick:.35};
+const MAGIC={learnCost:[20,40,70],tapDmg:{arcane:22,fire:23,ice:21,thunder:24,water:20,earth:42},tapCd:{earth:.7},damage:[0,52,90,160],radius:[1,2.4,3.8,5],duration:[0,2,4,5],blockTime:[0,1.5,1.8,2],tick:.35};
 const CHARGE_SPELLS={};
 for(const [el,pools] of Object.entries(SPELL_POOLS))pools.forEach((pool,stage)=>pool.forEach(([n,id],variant)=>{CHARGE_SPELLS[id]={id,n,el,stage:stage+1,variant};}));
 const TOWER={elementCost:80,upgrade:[null,{shards:1,gem:100},{shards:2,gem:200}]};
 function towerLevel(){return META.magic.tower;}
-function elementKnown(el){return META.magic.elements.includes(el);}
-function grantTowerBasics(){for(const el of META.magic.elements)for(let j=0;j<towerLevel();j++){const id=SPELL_POOLS[el][j][0][1];if(!META.magic.learned.includes(id))META.magic.learned.push(id);}}
+function elementKnown(el){return META.magic.elements.includes(el)&&(el!=='arcane'||towerLevel()>=3);}
+const elementLearnCost=el=>el==='arcane'?120:TOWER.elementCost;
+function grantTowerBasics(){for(const el of META.magic.elements.filter(elementKnown))for(let j=0;j<towerLevel();j++){const id=SPELL_POOLS[el][j][0][1];if(!META.magic.learned.includes(id))META.magic.learned.push(id);}}
 function normalizeMagic(){
  META.lv=Object.assign({dmg:0,hp:0,pot:0,mp:0,charge:0,move:0},META.lv||{});
  for(const k of Object.keys(META.lv))META.lv[k]=Math.max(0,Math.min(5,Math.floor(+META.lv[k]||0)));
@@ -1121,24 +1124,27 @@ function selectedSpell(i,stage){stage=Math.max(1,Math.min(towerLevel(),stage));c
 function castShoot(i,stage=0,bonus=false){
  if(PAUSE||BAG_SYS.open||!running||P.hp<=0)return;syncSpells();stage=Math.min(towerLevel(),Math.max(0,stage|0));const sl=P.slots[i],el=sl.el,m={...sl.m};
  if(!bonus&&sl.cdT>0)return;
+ const arcaneId=stage?selectedSpell(i,stage).id:null;if(el==='arcane'&&stage&&!bonus&&(P.arcaneCd?.[i]?.[arcaneId]||0)>0){say(`冷却中 ${P.arcaneCd[i][arcaneId].toFixed(1)} 秒`);return;}
  const cost=bonus?0:CFG.cost[stage]*(1-(P.g.mpcut||0));if(P.mp<cost){say('魔力不足');AUDIO.sfx('no_mp');return;}
  P.mp-=cost;
- if(!bonus){sl.cdT=(MAGIC.tapCd[el]||CFG.cd)/(1+.25*(m.rate||0));if(stage===0){P.tapCount??=[0,0];P.tapCount[i]++;if(P.g.fifthCharge&&P.tapCount[i]%5===0)stage=1;}}
+ if(!bonus){sl.cdT=(MAGIC.tapCd[el]||CFG.cd)/(1+.25*(m.rate||0))*(el==='arcane'?Math.pow(.85,m.arcaneCd||0):1);if(stage===0){P.tapCount??=[0,0];P.tapCount[i]++;if(P.g.fifthCharge&&P.tapCount[i]%5===0)stage=1;}}
  CASTID++;BIGCAST=stage>0;P.castT=.22;if(MODE==='wild')noise(stage?22:14);AUDIO.sfx((stage?BIG_SFX:CAST_SFX)[EL[el].si]);
  const size=1+.35*(m.size||0)+.15*(m.handRange||0),copies=1+(m.multi||0)+(m.handMulti||0);
  const dmg=(stage?MAGIC.damage[stage]:MAGIC.tapDmg[el])*(1+.3*(m.dmg||0)+.15*(m.handDmg||0))*Math.pow(.82,m.multi||0);
  const ctx={hand:i,el,runes:m,st:20+stage*15},a=aimAt(P.aim),[x,z]=aimPoint(13),spec=stage?selectedSpell(i,stage):null;
+ if(el==='arcane'&&stage&&!bonus){P.arcaneCd??=[{},{}];P.arcaneCd[i][spec.id]=(ARCANE.cooldown[spec.id]||1)*Math.pow(.85,m.arcaneCd||0);}
  P.lastSpell=spec?.id||el;P.lastSpellName=spec?.n||SPELLS[el].n;
  for(let k=0;k<copies;k++)emitMagic(spec?.id||'tap',{i,el,m,size,dmg,ctx,stage,a:a+(k-(copies-1)/2)*.12,x:x+(k-(copies-1)/2)*.6,z});
 }
 function emitMagic(id,c){
  const {i,el,m,size,dmg,ctx,stage,a,x,z}=c,r=MAGIC.radius[stage]*size;
  const impact=(X,Z,rad=r,damage=dmg,extra={})=>{fxSpr(el==='fire'?'fire_impact':el==='ice'?'frost_nova':el==='thunder'?'electric_field':'arcane_burst',X,.5,Z,rad*2,.45,el==='fire'?null:EL[el].c);area(X,Z,rad,damage,el==='water'?8:4,{...ctx,...extra});runeFragments(X,Z,m,el,damage,size);};
- const missile=(ang=a,opts={})=>shoot(ang,{anim:el==='fire'?'fireball':el==='ice'?'ice_shard':'arcane_orb',tint:el==='fire'||el==='ice'?null:EL[el].c,rot:el==='ice',sc:1.4*size,speed:el==='earth'?10:20,life:1,trail:1,dmg,el,hand:i,st:ctx.st,runes:m,kb:el==='water'?7:3,pierce:m.pierce||0,home:m.home||0,split:m.split||0,boom:el==='fire'?(X,Z)=>{impact(X,Z,1.2*size,dmg*.4);if(!stage)magicZone(X,Z,1.1*size,2,dmg*.2,ctx);}:null,...opts});
+ const missile=(ang=a,opts={})=>shoot(ang,{anim:el==='fire'?'fireball':el==='ice'?'ice_shard':'arcane_orb',tint:el==='fire'||el==='ice'?null:EL[el].c,rot:el==='ice',sc:1.4*size,speed:el==='earth'?10:20,life:1,trail:1,dmg,el,hand:i,st:ctx.st,runes:m,kb:el==='water'?7:3,pierce:m.pierce||0,home:el==='arcane'?.25+.25*(m.arcaneHome||0):(m.home||0),turn:el==='arcane'?.2:3,split:m.split||0,boom:el==='fire'?(X,Z)=>{impact(X,Z,1.2*size,dmg*.4);if(!stage)magicZone(X,Z,1.1*size,2,dmg*.2,ctx);}:null,...opts});
  const fan=(n,spread,opts={})=>{for(let j=0;j<n;j++)missile(a+(j-(n-1)/2)*spread/Math.max(1,n-1),opts);};
  const ground=(X=x,Z=z,rad=r,T=MAGIC.duration[stage],damage=dmg*.55,opts={})=>magicZone(X,Z,rad,T,damage,ctx,opts);
  const path=(n,fn,step=1.5)=>{for(let j=1;j<=n;j++)fn(P.x+Math.cos(a)*j*step,P.z+Math.sin(a)*j*step,j);};
  const strike=(X,Z,rad=r,damage=dmg)=>{fxSpr('thunder_bolt',X,0,Z,4*size,.35,null,1);area(X,Z,rad,damage,3,ctx);};
+ if(el==='arcane'&&id!=='tap'){arcaneCast(id,c,missile);return;}
  switch(id){
  case 'tap':missile();break;
  case 'triple':for(let j=0;j<3;j++)later(j*.12,()=>missile(a,{dmg:dmg*.55}));break;
@@ -1190,7 +1196,7 @@ function emitMagic(id,c){
 }
 /* 局部区域与短时土障碍，静态地图始终不改写。 */
 const TEMP_CELLS=new Map(),SPELL_OBS=[];
-function cellBlocked(index){return solid[index]===1||TEMP_CELLS.has(index);}
+function cellBlocked(index){return solid[index]===1||TEMP_CELLS.has(index)||(MODE==='camp'&&CAMP_DETAIL.towerCells.has(index));}
 function earthSpike(x,z,size){const mesh=new THREE.Mesh(new THREE.ConeGeometry(.5*size,1.8*size,5),new THREE.MeshBasicMaterial({color:EL.earth.c,transparent:true}));mesh.position.set(x,.8,z);scene.add(mesh);SPELL_OBS.push({mesh,t:.45,cells:[],reflect:0});}
 function earthBlocks(c,shape){
  const {x,z,a,size,stage,m,ctx}=c,pts=[];
@@ -1220,15 +1226,15 @@ function chainAt(x,z,n,dmg,size,o,dir=P.aim){const hit=new Set();for(let k=0;k<n
 function stormAt(x,z,n,dmg,size,o){for(let k=0;k<n;k++)later(k*CFG.stormGap,()=>{const a=k*2.4,r=k?1.5*size:0,X=x+Math.cos(a)*r,Zz=z+Math.sin(a)*r;fxSpr('thunder_bolt',X,0,Zz,3.5*size,.3,null,1);area(X,Zz,CFG.thunder.radius[3]*size,dmg,1,o);runeFragments(X,Zz,o.runes||{},'thunder',dmg,size);});}
 function zone(x,z,r,T,dps,el,runes={}){const anim=el==='water'?'arcane_orb':'fire_ground',m=new THREE.Mesh(new THREE.PlaneGeometry(r*2.4,r*2.4),new THREE.MeshBasicMaterial({map:FXA[anim][0],transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,color:el==='water'?EL.water.c:'#fff'}));m.rotation.x=-Math.PI/2;m.position.set(x,.06,z);scene.add(m);ZONES.push({x,z,r,T,t:0,dps,el,m,runes,anim,tick:0});}
 function tickZones(dt){
- for(const q of ZONES){q.t+=dt;const opts=q.opts||{},ctx=q.ctx||{el:q.el,runes:q.runes};q.m.material.map=FXA[q.anim||'fire_ground'][(q.t*8|0)%4];q.m.material.opacity=Math.min(.8,(q.T-q.t)*2);
+ for(const q of ZONES){q.t+=dt;const opts=q.opts||{},ctx=q.ctx||{el:q.el,runes:q.runes};if(opts.follow){q.x=P.x;q.z=P.z;q.m.position.set(q.x,.08,q.z);}q.m.material.map=FXA[q.anim||'fire_ground'][(q.t*8|0)%4];q.m.material.opacity=Math.min(.8,(q.T-q.t)*2);
  if(opts.swirl)q.m.rotation.z+=dt*2;
  if(opts.pull)for(const e of Z)if(e.hp>0){const d=Math.hypot(e.x-q.x,e.z-q.z);if(d<q.r&&d>.35){const pull=opts.pull*(1+.3*(ctx.runes?.waterPull||0));moveBody(e,(q.x-e.x)/d*dt*pull,(q.z-e.z)/d*dt*pull);}}
- if((q.tick-=dt)<=0){q.tick=MAGIC.tick;area(q.x,q.z,q.r,q.dps*MAGIC.tick,0,{...ctx,dot:1,slow:opts.slow,frz:opts.frz});if(opts.rain){const X=q.x+R(-q.r*.65,q.r*.65),Zz=q.z+R(-q.r*.65,q.r*.65);fxSpr(q.el==='ice'?'ice_shard':'thunder_bolt',X,q.el==='ice'?2:0,Zz,2,.3,EL[q.el].c,1);}runeFragments(q.x,q.z,q.runes,q.el,q.dps*.2,1);}
+ if((q.tick-=dt)<=0){q.tick=MAGIC.tick;if(q.dps>0)area(q.x,q.z,q.r,q.dps*MAGIC.tick,0,{...ctx,dot:1,slow:opts.slow,frz:opts.frz});if(opts.rain){const X=q.x+R(-q.r*.65,q.r*.65),Zz=q.z+R(-q.r*.65,q.r*.65);fxSpr(q.el==='ice'?'ice_shard':'thunder_bolt',X,q.el==='ice'?2:0,Zz,2,.3,EL[q.el].c,1);}runeFragments(q.x,q.z,q.runes,q.el,q.dps*.2,1);}
  if(q.t>=q.T){scene.remove(q.m);q.m.geometry.dispose();q.m.material.dispose();}}
  for(let i=ZONES.length-1;i>=0;i--)if(ZONES[i].t>=ZONES[i].T)ZONES.splice(i,1);
 }
-function homeProj(b,dt){if(!b.o.home)return;let nb=null,nd=10;for(const e of Z)if(e.hp>0&&!b.hitSet.has(e)){const d=Math.hypot(e.x-b.x,e.z-b.z);if(d<nd){nd=d;nb=e;}}if(!nb)return;const sp=Math.hypot(b.vx,b.vz),cur=Math.atan2(b.vz,b.vx),da=Math.atan2(Math.sin(Math.atan2(nb.z-b.z,nb.x-b.x)-cur),Math.cos(Math.atan2(nb.z-b.z,nb.x-b.x)-cur)),a=cur+da*Math.min(1,dt*(3+2*b.o.home));b.vx=Math.cos(a)*sp;b.vz=Math.sin(a)*sp;}
-function spellTick(dt){syncSpells();tickSpellObstacles(dt);if(P.ch>=0){const full=CFG.charge[towerLevel()-1]*chargeTime();P.ch=Math.min(P.ch,full);if(P.ch>=full&&!P.fullFired){P.fullFired=true;if(towerLevel()>=2&&P.g.fullEcho)castShoot(P.chSlot,2,true);}}}
+function homeProj(b,dt){if(!b.o.home)return;let nb=null,nd=10;for(const e of Z)if(e.hp>0&&!b.hitSet.has(e)){const d=Math.hypot(e.x-b.x,e.z-b.z);if(d<nd){nd=d;nb=e;}}if(!nb)return;const sp=Math.hypot(b.vx,b.vz),cur=Math.atan2(b.vz,b.vx),da=Math.atan2(Math.sin(Math.atan2(nb.z-b.z,nb.x-b.x)-cur),Math.cos(Math.atan2(nb.z-b.z,nb.x-b.x)-cur)),a=cur+da*Math.min(1,dt*((b.o.turn??3)+2*b.o.home));b.vx=Math.cos(a)*sp;b.vz=Math.sin(a)*sp;}
+function spellTick(dt){syncSpells();tickArcane(dt);tickSpellObstacles(dt);if(P.ch>=0){const full=CFG.charge[towerLevel()-1]*chargeTime();P.ch=Math.min(P.ch,full);if(P.ch>=full&&!P.fullFired){P.fullFired=true;if(towerLevel()>=2&&P.g.fullEcho)castShoot(P.chSlot,2,true);}}}
 function drawBar(){$('spl').innerHTML='';return;syncSpells();$('spl').innerHTML=[0,1,2].map(i=>{const it=P.loadout.items?.[i],c=CFG.items[it?.id];return `<div class="sk"><kbd>${i+1}</kbd><b>${c?.icon||'—'} ${it?.n||0}</b><small>${c?.n||'空'}</small></div>`;}).join('');}
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))return;if(e.code==='KeyN'&&!e.repeat){AUDIO.toggleMute();return;}if(BAG_SYS.onKeyDown(e))return;if(e.code==='Escape'&&STNOPEN){closeStation();return;}if(e.code==='KeyF'&&running){const st=nearStation();if(st){openStation(st);return;}}keys[e.code]=1;if(!running||PAUSE||BAG_SYS.open||e.repeat)return;if(e.code==='Space'){e.preventDefault();dash();}});
 addEventListener('keyup',e=>keys[e.code]=0);cv.addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY;});cv.addEventListener('mousedown',e=>{if(e.button===0||e.button===2){mouse.x=e.clientX;mouse.y=e.clientY;beginCharge(e.button===2?1:0);}});addEventListener('mouseup',e=>{if(running&&(e.button===0||e.button===2))release(e.button===2?1:0);});cv.addEventListener('contextmenu',e=>e.preventDefault());addEventListener('blur',()=>{keys={};stickL=stickR=null;if(P)P.ch=-1;});
@@ -1236,6 +1242,42 @@ const stkEl={L:$('sL'),R:$('sR')};cv.addEventListener('touchstart',e=>{for(const
 $('bR2').addEventListener('pointerdown',e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);beginCharge(1);});$('bR2').addEventListener('pointerup',()=>release(1));$('bR2').addEventListener('pointercancel',()=>{P.ch=-1;});$('bDs').onclick=()=>running&&dash();$('bPt').onclick=()=>running&&drink();
 function drink(){if(PAUSE||BAG_SYS.open)return;if(P.pot<=0||P.hp<=0||P.hp>=P.mhp)return;P.pot--;const h=Math.max(1,Math.round(40*(P.g?.potMul??1)));P.hp=Math.min(P.mhp,P.hp+h);AUDIO.sfx('drink');say(`+${h} 生命`);}
 function dash(){if(PAUSE||BAG_SYS.open)return;if(P.dcd>0||P.dt>0||P.hp<=0||P.recall)return;P.ch=-1;let dx=mvx,dz=mvz;if(Math.hypot(dx,dz)<.1){dx=Math.cos(P.aim);dz=Math.sin(P.aim);}const l=Math.hypot(dx,dz);P.dvx=dx/l;P.dvz=dz/l;P.dt=.26;P.dcd=1.2*Math.max(.2,1-.05*META.lv.move-(P.g.dashCd||0));P.inv=Math.max(P.inv,.32);AUDIO.sfx('dash');}
+/* 奥术功能法术及敌方弹幕接口，局部作用域内处理。 */
+const ARCANE={color:'#b6b5ff',unlockCost:120,minTower:3,blink:4,shield:2,timeSlow:.4,timeDuration:3,siphonRadius:4,siphonMana:3,mirrorDuration:3,colossusDuration:5,
+ cooldown:{seek3:.8,blink:4,arcshield:6,slowtime:7,manavortex:6,mirror:8,arcanestorm:5,banish:9,colossus:12},summons:[],shots:[],effects:[]};
+function nearestEnemy(x,z,range=16){let best=null,dist=range;for(const e of Z)if(e.hp>0&&!e.dummy){const d=Math.hypot(e.x-x,e.z-z);if(d<dist){best=e;dist=d;}}return best;}
+function arcaneRing(x,z,r,T,follow=false){const m=new THREE.Mesh(new THREE.SphereGeometry(r,12,7),new THREE.MeshBasicMaterial({color:ARCANE.color,wireframe:true,transparent:true,opacity:.25,depthWrite:false}));m.position.set(x,1,z);scene.add(m);ARCANE.effects.push({m,t:0,T,follow});}
+function makeArcaneSummon(c,T,shoots){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:P.a.s.material.map,color:ARCANE.color,transparent:true,opacity:.58,depthWrite:false}));s.center.copy(P.a.s.center);s.scale.copy(P.a.s.scale).multiplyScalar(shoots?1.3:1);s.position.set(P.x,0,P.z);scene.add(s);ARCANE.summons.push({x:P.x,z:P.z,r:.4,s,t:0,T,shoots,cd:.3,ctx:c.ctx,dmg:c.dmg*.22,flash:0});arcaneRing(P.x,P.z,1,T);}
+function decoyFor(e){let best=null,dist=10;for(const q of ARCANE.summons){const d=Math.hypot(q.x-e.x,q.z-e.z);if(q.t<q.T&&d<dist){best=q;dist=d;}}return best;}
+function arcaneCast(id,c,missile){const {el,m,size,dmg,ctx,a,x,z}=c;
+ const homing=(angle,scale=1)=>missile(angle,{anim:'arcane_orb',tint:ARCANE.color,sc:1.3*size,home:1.6+.5*(m.arcaneHome||0),turn:1,life:1.6,dmg:dmg*scale});
+ switch(id){
+ case 'seek3':for(let j=0;j<3;j++)homing(a+(j-1)*.18,.5);break;
+ case 'blink':{const ox=P.x,oz=P.z;for(let d=.1;d<=ARCANE.blink;d+=.1){const X=ox+Math.cos(a)*d,Zz=oz+Math.sin(a)*d;if(hitWall(X,Zz,P.r))break;P.x=X;P.z=Zz;}fxSpr('arcane_burst',ox,.6,oz,2,.35,ARCANE.color);fxSpr('arcane_burst',P.x,.6,P.z,2,.35,ARCANE.color);break;}
+ case 'arcshield':P.inv=Math.max(P.inv,ARCANE.shield);arcaneRing(P.x,P.z,1.1,ARCANE.shield,true);break;
+ case 'slowtime':magicZone(x,z,3.8*size,ARCANE.timeDuration,0,ctx,{timeScale:ARCANE.timeSlow});break;
+ case 'manavortex':magicZone(P.x,P.z,ARCANE.siphonRadius*size,3,0,ctx,{siphon:true,follow:true,swirl:true});break;
+ case 'mirror':makeArcaneSummon(c,ARCANE.mirrorDuration,false);break;
+ case 'arcanestorm':for(let j=0;j<12;j++)later(j*.1,()=>homing(a+Math.sin(j*1.7)*.12,.3));break;
+ case 'banish':for(const e of Z){if(e.hp<=0||e.dummy||e.elite||e.boss||e.big||e.trialOwner||e.a.k>ZT[e.k].k*1.2||Math.hypot(e.x-x,e.z-z)>5*size)continue;let dest=null;for(let j=0;j<30&&!dest;j++){const ang=R(0,Math.PI*2),d=R(22,30),X=P.x+Math.cos(ang)*d,Zz=P.z+Math.sin(ang)*d;if(X>2&&Zz>2&&X<MW-2&&Zz<MH-2&&!hitWall(X,Zz,e.r))dest=[X,Zz];}if(dest){fxSpr('arcane_burst',e.x,.7,e.z,2,.3,ARCANE.color);e.x=dest[0];e.z=dest[1];e.st='ret';e.kb=[0,0];fxSpr('arcane_burst',e.x,.7,e.z,2,.3,ARCANE.color);}}break;
+ case 'colossus':makeArcaneSummon(c,ARCANE.colossusDuration,true);break;
+ }
+}
+function enemyTimeScale(x,z){let scale=1;for(const q of ZONES)if(q.opts?.timeScale&&Math.hypot(q.x-x,q.z-z)<q.r)scale=Math.min(scale,q.opts.timeScale);return scale;}
+function addEnemyProjectile(o){if(!o||!FXA.arcane_orb)return null;const s=new THREE.Sprite(new THREE.SpriteMaterial({map:FXA.arcane_orb[0],color:o.color||'#ef829f',transparent:true,depthWrite:false}));s.scale.setScalar(o.size||.8);const b={x:o.x,z:o.z,vx:o.vx||0,vz:o.vz||0,dmg:o.dmg??10,life:o.life??4,s,t:0};s.position.set(b.x,1,b.z);scene.add(s);ARCANE.shots.push(b);return b;}
+function tickArcane(dt){
+ if(P.arcaneCd)for(const table of P.arcaneCd)for(const id in table)table[id]=Math.max(0,table[id]-dt);
+ for(let j=ARCANE.summons.length-1;j>=0;j--){const q=ARCANE.summons[j];q.t+=dt;q.flash=Math.max(0,q.flash-dt);q.s.material.opacity=q.flash>0?.9:Math.min(.58,(q.T-q.t)*2);q.s.position.y=Math.sin(q.t*3)*.04;
+ if(q.shoots&&(q.cd-=dt)<=0){q.cd=.55;const e=nearestEnemy(q.x,q.z);if(e)shoot(Math.atan2(e.z-q.z,e.x-q.x),{x:q.x,z:q.z,anim:'arcane_orb',tint:ARCANE.color,sc:1.2,speed:17,life:1.2,dmg:q.dmg,el:'arcane',hand:q.ctx.hand,runes:q.ctx.runes,home:1+.4*(q.ctx.runes.arcaneHome||0)});}
+ if(q.t>=q.T){scene.remove(q.s);q.s.material.dispose();ARCANE.summons.splice(j,1);}}
+ for(let j=ARCANE.effects.length-1;j>=0;j--){const q=ARCANE.effects[j];q.t+=dt;if(q.follow)q.m.position.set(P.x,1,P.z);q.m.rotation.y+=dt;q.m.material.opacity=Math.min(.25,(q.T-q.t)*.4);if(q.t>=q.T){scene.remove(q.m);q.m.geometry.dispose();q.m.material.dispose();ARCANE.effects.splice(j,1);}}
+ for(let j=ARCANE.shots.length-1;j>=0;j--){const b=ARCANE.shots[j];let absorbed=false;for(const q of ZONES)if(q.opts?.siphon&&Math.hypot(q.x-b.x,q.z-b.z)<q.r){P.mp=Math.min(P.mmp,P.mp+ARCANE.siphonMana);fxSpr('arcane_burst',b.x,1,b.z,1,.2,ARCANE.color);absorbed=true;break;}
+ const step=dt*enemyTimeScale(b.x,b.z);b.x+=b.vx*step;b.z+=b.vz*step;b.life-=dt;b.t+=step;b.s.position.set(b.x,1,b.z);b.s.material.map=FXA.arcane_orb[(b.t*12|0)%4];
+ if(!absorbed&&Math.hypot(b.x-P.x,b.z-P.z)<P.r+.3){if(P.inv<=0){P.hp-=b.dmg*(1+(P.g.dmgTaken||0));P.inv=.4;P.hurtT=.2;if(P.hp<=0)over();}b.life=0;}
+ if(absorbed||b.life<=0||solidAt(b.x,b.z)){scene.remove(b.s);b.s.material.dispose();ARCANE.shots.splice(j,1);}}
+}
+function clearArcane(){for(const q of [...ARCANE.summons,...ARCANE.shots]){scene.remove(q.s);q.s.material.dispose();}for(const q of ARCANE.effects){scene.remove(q.m);q.m.geometry.dispose();q.m.material.dispose();}ARCANE.summons.length=ARCANE.shots.length=ARCANE.effects.length=0;}
+
 /* ===== [法术] 结束 ===== */
 /* ============ 打击反馈：伤害数字、火花（画在 2D 覆盖层上） ============ */
 const F2=$('fx2d'),f2=F2.getContext('2d'),NUMS=[],SPKS=[],v3=new THREE.Vector3();
@@ -1285,13 +1327,13 @@ function update(dt){
   if((flowT-=dt)<=0){flowT=.3;buildFlow();}
   if(S.t>=S.wave*60){S.wave++;AUDIO.sfx('wave_horn');say(`哥布林猎杀队来了！`);const n=6+S.wave*2,a=R(0,6.28);PACK={x:P.x+Math.cos(a)*26,z:P.z+Math.sin(a)*26};for(let i=0;i<n;i++)spawn();PACK=null;}}
   for(const z of Z){if(z.hp<=0){z.dieT+=dt;continue;}tickStatus(z,dt);if(z.hp<=0)continue;if(z.dummy){z.x=z.hx;z.z=z.hz;if(z.hit>0){z.hit-=dt;z.bT=.2;}else if(z.bT>0)z.bT-=dt;z.atkT=0;continue;}z.ph+=dt*(z.k==='gob_kid'?10:6);if(z.hit>0)z.hit-=dt;if(z.atk>0)z.atk-=dt;if(z.atkT>0)z.atkT-=dt;
-    if(z.slowT>0)z.slowT-=dt;if(z.frzT>0){z.frzT-=dt;z.kb[0]*=.85;z.kb[1]*=.85;continue;}let spd=z.sp*(z.slowT>0?(z.slowMul||.5):1);const dx=P.x-z.x,dz=P.z-z.z,d=Math.hypot(dx,dz)||1;let vx=0,vz=0;if(z.alertT>0)z.alertT-=dt;
+    if(z.slowT>0)z.slowT-=dt;if(z.frzT>0){z.frzT-=dt;z.kb[0]*=.85;z.kb[1]*=.85;continue;}const targetDecoy=decoyFor(z),target=targetDecoy||P;let spd=z.sp*(z.slowT>0?(z.slowMul||.5):1)*enemyTimeScale(z.x,z.z);const dx=target.x-z.x,dz=target.z-z.z,d=Math.hypot(dx,dz)||1;let vx=0,vz=0;if(z.alertT>0)z.alertT-=dt;
     if(S.rage||(P.ex>0&&d<25))alertZ(z);
     if(z.st!=='chase'&&d<(S.weather==='fog'?8:12))alertZ(z);
     if(z.st==='chase'&&d>32&&!S.rage&&!(P.ex>0)){z.st=z.patrol?'idle':'ret';}
     if(z.st==='chase'){
       if(z.climbT>0){z.climbT-=dt;vx=dx/d*spd*.55;vz=dz/d*spd*.55;}
-      else{const f=d<2.2?null:flowDir(z);if(f){vx=f[0]*spd;vz=f[1]*spd;}else{vx=dx/d*spd;vz=dz/d*spd;}
+      else{const f=d<2.2||targetDecoy?null:flowDir(z);if(f){vx=f[0]*spd;vz=f[1]*spd;}else{vx=dx/d*spd;vz=dz/d*spd;}
         if(d<z.bestD-.5){z.bestD=d;z.stuckT=0;}else if((z.stuckT=(z.stuckT||0)+dt)>3){z.climbT=1.6;z.stuckT=0;z.bestD=d;}}}
     else if(z.st==='ret'){const hx=z.hx-z.x,hz=z.hz-z.z,hd=Math.hypot(hx,hz)||1;if(hd<1.2)z.st='idle';else{vx=hx/hd*spd*.7;vz=hz/hd*spd*.7;if(hitWall(z.x+vx*.3,z.z+vz*.3,z.r)){vx=-vz;vz=vx;}}}
     else{ // 驻守闲逛 / 巡逻
@@ -1299,7 +1341,7 @@ function update(dt){
       else{if((z.wT-=dt)<=0){z.wT=R(2,5);const p=Math.random()<.5?[z.hx+R(-3,3),z.hz+R(-3,3)]:[z.x,z.z];z.wx=p[0];z.wz=p[1];}const wx=z.wx-z.x,wz=z.wz-z.z,wd=Math.hypot(wx,wz);if(wd>.3){vx=wx/wd*spd*.3;vz=wz/wd*spd*.3;}}
       if(hitWall(z.x+vx*.3,z.z+vz*.3,z.r)){z.wT=0;vx=vz=0;}}
     if(z.atkT<=0){if(z.climbT>0&&!tempNear(z.x,z.z)){z.x+=vx*dt+z.kb[0]*dt;z.z+=vz*dt+z.kb[1]*dt;z.x=Math.max(1.5,Math.min(MW-1.5,z.x));z.z=Math.max(1.5,Math.min(MH-1.5,z.z));}else moveBody(z,(vx+z.kb[0])*dt,(vz+z.kb[1])*dt);}z.moving=Math.hypot(vx,vz)>.05;z.kb[0]*=.85;z.kb[1]*=.85;
-    if(z.st==='chase'&&d<z.r+P.r+.25&&z.atk<=0){z.atk=.9;z.atkT=.35;if(P.inv<=0&&P.hp>0){P.hp-=ZT[z.k].dmg*(1+(P.g&&P.g.dmgTaken||0));if(P.recall){P.recall=null;say('回城被伤害打断');}P.inv=.4;P.hurtT=.25;AUDIO.sfx('rin_hurt');$('hurt').style.opacity=1;setTimeout(()=>$('hurt').style.opacity=0,200);if(P.hp<=0)return over();}}}
+    if(z.st==='chase'&&d<z.r+P.r+.25&&z.atk<=0){z.atk=.9;z.atkT=.35;if(targetDecoy){targetDecoy.flash=.15;continue;}if(P.inv<=0&&P.hp>0){P.hp-=ZT[z.k].dmg*(1+(P.g&&P.g.dmgTaken||0));if(P.recall){P.recall=null;say('回城被伤害打断');}P.inv=.4;P.hurtT=.25;AUDIO.sfx('rin_hurt');$('hurt').style.opacity=1;setTimeout(()=>$('hurt').style.opacity=0,200);if(P.hp<=0)return over();}}}
   const L=Z.filter(z=>z.hp>0);for(let i=0;i<L.length;i++){const a=L[i];for(let j=i+1;j<L.length;j++){const b=L[j],dx=b.x-a.x,dz=b.z-a.z,rr=a.r+b.r;if(Math.abs(dx)>rr||Math.abs(dz)>rr)continue;const d=Math.hypot(dx,dz)||.01;if(d<rr){const p=(rr-d)/2/d;moveBody(a,-dx*p,-dz*p);moveBody(b,dx*p,dz*p);}}}
   for(const b of B){b.t+=dt;const o=b.o;if(b.returnAt&&b.t>b.returnAt){const a=Math.atan2(P.z-b.z,P.x-b.x);b.vx=Math.cos(a)*18;b.vz=Math.sin(a)*18;}if(b.pulse&&(b.pulse.t-=dt)<=0){b.pulse.t=.3;area(b.x,b.z,b.pulse.r,b.pulse.dmg,2,b.pulse.ctx);fxSpr('electric_field',b.x,.4,b.z,b.pulse.r*2,.2,EL[o.el].c);}b.s.material.map=FXA[o.anim][(b.t*14|0)%4];homeProj(b,dt);if(o.rot)b.s.material.rotation=-Math.atan2(b.vz,b.vx);
     for(let k=0;k<3&&b.life>0;k++){b.x+=b.vx*dt/3;b.z+=b.vz*dt/3;if(solidAt(b.x,b.z)){b.life=0;boom(b);break;}
@@ -1328,7 +1370,7 @@ function extract(){running=false;AUDIO.stopLoops();AUDIO.sfx('extract_ok');AUDIO
 
 // 遮挡：主角走到高物体后面时，物体变半透明，同时显示主角的淡蓝剪影
 let GHOST=null;
-function occlude(dt){let hid=false;for(const o of OCC){const behind=o.z>P.z&&o.z-P.z<o.h*.55+.5&&Math.abs(o.x-P.x)<o.w*.42;const tg=behind?.35:1;if(behind)hid=true;o.o+=(tg-o.o)*Math.min(1,dt*10);o.s.material.opacity=o.o;}
+function occlude(dt){let hid=false;for(const o of OCC){const behind=o.soft?Math.abs(o.x-P.x)<o.w*.5&&Math.abs(o.z-P.z)<Math.max(.4,o.h*.65):o.z>P.z&&o.z-P.z<o.h*.55+.5&&Math.abs(o.x-P.x)<o.w*.42;const tg=behind?.35:1;if(behind&&!o.soft)hid=true;o.o+=(tg-o.o)*Math.min(1,dt*10);o.s.material.opacity=o.o;}
   if(!GHOST){GHOST=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,depthTest:false,depthWrite:false,color:'#8cc8ff',opacity:.4}));GHOST.renderOrder=999;scene.add(GHOST);}
   GHOST.visible=hid&&P.hp>0;if(GHOST.visible){const m=P.a.s.material;GHOST.material.map=m.map;GHOST.center.copy(P.a.s.center);GHOST.scale.copy(P.a.s.scale);GHOST.position.copy(P.a.s.position);}}
 const camOff=new THREE.Vector3(0,30,15),look=new THREE.Vector3();
@@ -1357,13 +1399,13 @@ function draw(dt){
   const near=fires.map((p,i)=>[i,(p[0]-P.x)**2+(p[1]-P.z)**2]).sort((a,b)=>a[1]-b[1]);FIREL.forEach((l,k)=>{const n=near[k];if(n){l.position.set(fires[n[0]][0],1.2,fires[n[0]][1]);l.intensity=(STY?20:11)+Math.sin(S.t*17+k)*2+Math.sin(S.t*7.3)*2;}else l.intensity=0;});
   fireSprites.forEach(s=>{if(s.userData.fs)s.material.map=s.userData.fs[(S.t*10|0)%3];});
   if(PROP){const fi=(S.t*8|0)%4;for(const f of FIREA)f.material.map=PROP.fire[fi].t;if(WATERM){const wi=(S.t*(MODE==='wild'?(TIMEWEATHER.weather[S.weather]||TIMEWEATHER.weather.clear).waterSpeed:3)|0)%4;WATERM.map=PROP.water[wi].t;}if(PORTAL)PORTAL.material.map=PROP.portal[(S.t*6|0)%4].t;
-   if(MODE==='camp'){if(GOB.dummy&&running&&!Z.some(z=>z.dummy)){const g=mkGob('dummy',9.5,25.5);g.dummy=1;solid[25*MW+9]=1;}{const tw=CAMPSPR.tower;if(tw){const lv=Math.max(1,Math.min(3,towerLevel()||1)),A=PROP['tower'+lv];if(A){const fr=A[(S.t*5|0)%4];tw.sp.material.map=fr.t;if(tw.lv!==lv){tw.lv=lv;tw.sp.scale.set(fr.w*TWU,fr.h*TWU,1);}}}for(const f of CAMPFL)f.material.map=PROP.flame[(S.t*9|0)%6].t;for(const l of CAMPLANT){l.userData.ph+=1/60;l.position.y=l.userData.y0+Math.sin(l.userData.ph*1.6)*.12;l.material.map=PROP.lantern[((S.t*4+l.userData.ph)|0)%4].t;}}const ns=nearStation()?.id;const f=CAMPSPR.fountain;if(f&&PROP.fountain)f.sp.material.map=ns==='fountain'?PROP.fountain_hi[0].t:PROP.fountain[(S.t*6|0)%4].t;const c=CAMPSPR.store;if(c&&PROP.store_hi){const m=ns==='store'?PROP.store_hi[0]:PROP.store[0];if(c.sp.material.map!==m.t){c.k??=c.sp.scale.y/PROP.store[0].h;c.sp.material.map=m.t;c.sp.scale.set(m.w*c.k,m.h*c.k,1);}}}}
+   if(MODE==='camp'){if(GOB.dummy&&running&&!Z.some(z=>z.dummy)){const g=mkGob('dummy',9.5,25.5);g.dummy=1;solid[25*MW+9]=1;}{const tw=CAMPSPR.tower;if(tw){const lv=Math.max(1,Math.min(3,towerLevel()||1)),A=PROP['tower'+lv];if(A){const fr=A[(S.t*5|0)%4];tw.sp.material.map=fr.t;if(tw.lv!==lv){tw.lv=lv;tw.sp.scale.set(fr.w*TWU,fr.h*TWU,1);syncTowerBounds();}}}for(const f of CAMPFL)f.material.map=PROP.flame[(S.t*9|0)%6].t;for(const l of CAMPLANT){l.userData.ph+=1/60;l.position.y=l.userData.y0+Math.sin(l.userData.ph*1.6)*.12;l.material.map=PROP.lantern[((S.t*4+l.userData.ph)|0)%4].t;}}const ns=nearStation()?.id;const f=CAMPSPR.fountain;if(f&&PROP.fountain)f.sp.material.map=ns==='fountain'?PROP.fountain_hi[0].t:PROP.fountain[(S.t*6|0)%4].t;const c=CAMPSPR.store;if(c&&PROP.store_hi){const m=ns==='store'?PROP.store_hi[0]:PROP.store[0];if(c.sp.material.map!==m.t){c.k??=c.sp.scale.y/PROP.store[0].h;c.sp.material.map=m.t;c.sp.scale.set(m.w*c.k,m.h*c.k,1);}}}}
   occlude(dt);castL.intensity*=.8;if(P.ch>.2&&running){light(P.x+Math.cos(P.aim)*.6,P.z+Math.sin(P.aim)*.6,EL[P.slots[P.chSlot].el].c,P.ch>=CHG?18+Math.sin(S.t*30)*6:P.ch/CHG*14);}
   $('hp').firstChild.style.width=Math.max(0,P.hp)/P.mhp*100+'%';$('hp').lastChild.textContent=`${Math.max(0,P.hp|0)}/${P.mhp}`;$('mp').firstChild.style.width=P.mp/P.mmp*100+'%';$('mp').lastChild.textContent=`${P.mp|0}/${P.mmp}`;{const left=Math.max(0,S.T-S.t);$('time').style.display=MODE==='camp'?'none':'';const ns=nearStation()||(typeof nearAltarHint==='function'?nearAltarHint():null);$('hint').style.display=ns&&running?'block':'none';if(ns)$('hint').textContent=ns.raw?ns.n:(TOUCH?'点这里：':'按 F：')+ns.n;$('time').textContent=S.rage?'狂暴！':`${left/60|0}:${(left%60|0).toString().padStart(2,'0')}`;}$('info').textContent=MODE==='camp'?'营地':`击倒 ${P.kills}　第 ${S.wave} 波`;$('bag').innerHTML=BAG_SYS.hudHtml();$('bPt').textContent='药水'+P.pot;
   {const dx=EX.x-P.x,dz=EX.z-P.z,d=Math.hypot(dx,dz),a=$('arw');if(d<6||MODE==='camp')a.style.display='none';else{a.style.display='block';const rr=Math.min(innerWidth,innerHeight)*.28;a.style.transform=`translate(${Math.cos(Math.atan2(dz,dx))*rr}px,${Math.sin(Math.atan2(dz,dx))*rr}px) rotate(${Math.atan2(dz,dx)}rad)`;}
    const bar=$('bar');let pr=P.ex/6;for(const c of CH)if(!c.open&&c.p>0)pr=Math.max(pr,c.p/.8);$('chg').textContent=P.recall?`回城 ${Math.max(0,10-P.recall.t).toFixed(1)} 秒`:(P.ch>=0?`${chargeStage()?selectedSpell(P.chSlot,chargeStage()).n:SPELLS[P.slots[P.chSlot].el].n} · ${chargeStage()} 段 · ${CFG.cost[chargeStage()]} 魔力`: '');drawBar();if(P.ch>=0)pr=Math.max(pr,Math.min(1,P.ch/(CFG.charge[towerLevel()-1]*chargeTime())));if(P.recall)pr=Math.max(pr,P.recall.t/10);bar.style.display=pr>0?'block':'none';bar.firstChild.style.width=pr*100+'%';}
   for(const [k,s] of [['L',stickL],['R',stickR]]){const el=stkEl[k];if(!s){el.style.display='none';continue;}el.style.display='block';el.style.left=s.ox+'px';el.style.top=s.oy+'px';const dx=s.x-s.ox,dy=s.y-s.oy,d=Math.hypot(dx,dy),q=Math.min(1,28/(d||1));el.firstChild.style.transform=`translate(${dx*q}px,${dy*q}px)`;}
-  tickCampFire(dt);renderFrame();
+  tickCampFire(dt);tickFountain(dt);renderFrame();
 }
 
 /* ===== [调试] 开始：网址带 ?debug 时显示，按 ` 键开关 ===== */
@@ -1377,11 +1419,11 @@ if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText
     row('时段',TIMEWEATHER.periods.map((p,i)=>btn('t:'+i,p.name)).join(''))+
     row('时间',btn('time:300','跳到 5 分')+btn('time:590','快天黑')+btn('time:601','狂暴'))+
     row('主角',btn('god','无敌 开/关')+btn('heal','回满')+btn('mp','魔力无限')+btn('fast','移速 ×2'))+
-    row('成长',btn('learnall','学会全部元素和法术')+btn('tower3','塔升到 3 阶')+btn('shards','塔之碎片 +2')+btn('maxups','强化全满'))+
+    row('成长',btn('learnall','学会全部元素和法术')+btn('tower3','塔升到 3 阶')+btn('towerdown','塔降 1 阶')+btn('shards','塔之碎片 +2')+btn('maxups','强化全满'))+
     row('资源',btn('gem','水晶 +500')+btn('cu','+500 铜币')+btn('rune1','随机祝福')+btn('rune3','随机史诗祝福'))+
     row('怪物',btn('pack','刷一群')+btn('elite','刷精英')+btn('killall','清屏')+btn('peace','怪物不动 开/关'))+
     row('传送',btn('tpx','撤离点')+btn('tpa','最近祭坛')+btn('tpc','最近营地')+btn('tpch','最近宝箱'))+
-    row('其他',btn('edge','描边 开/关')+btn('resetsave','清空存档并刷新'))+'</div><div id="dbgfps" style="color:#807060"></div>';
+    row('其他',btn('edge','描边 开/关')+btn('resetsave','重置存档'))+'</div><div id="dbgfps" style="color:#807060"></div>';
   {const h=box.querySelector('#dbgh'),bd=box.querySelector('#dbgb');let dr=null,moved=false;try{const sv=JSON.parse(localStorage.getItem('ac_dbg')||'null');if(sv){box.style.left=sv.x+'px';box.style.top=sv.y+'px';if(sv.c)bd.style.display='none';}}catch(e){}
    const save=()=>{try{localStorage.setItem('ac_dbg',JSON.stringify({x:box.offsetLeft,y:box.offsetTop,c:bd.style.display==='none'}));}catch(e){}};
    h.addEventListener('pointerdown',e=>{dr={x:e.clientX-box.offsetLeft,y:e.clientY-box.offsetTop,sx:e.clientX,sy:e.clientY};moved=false;h.setPointerCapture(e.pointerId);e.stopPropagation();});
@@ -1396,14 +1438,14 @@ if(DEBUG){const box=document.createElement('div');box.id='dbg';box.style.cssText
     if(k==='w'){S.weather=v;}else if(k==='t'){S.tod0=+v;S.t=0;}else if(k==='time'){S.t=+v;}
     else if(k==='god'){god=!god;say('无敌 '+(god?'开':'关'));}else if(k==='heal'){P.hp=P.mhp;P.mp=P.mmp;}else if(k==='mp'){mpInf=!mpInf;say('魔力无限 '+(mpInf?'开':'关'));}
     else if(k==='fast'){P.g.ms=(P.g.ms||0)>=1?0:1;say('移速 '+((P.g.ms||0)>=1?'×2':'正常'));}
-    else if(k==='learnall'){META.magic.elements=Object.keys(SPELL_POOLS);META.magic.learned=Object.keys(CHARGE_SPELLS);saveMeta();if(STNOPEN)openStation(STNOPEN);say('已学会全部元素和法术');}else if(k==='tower3'){META.magic.tower=3;grantTowerBasics();META.magic.loadout=validMagicLoadout(META.magic.loadout);saveMeta();if(STNOPEN)openStation(STNOPEN);say('法师塔已升到 3 阶');}else if(k==='shards'){META.towerShards+=2;saveMeta();if(STNOPEN)openStation(STNOPEN);say('塔之碎片 +2');}else if(k==='maxups'){for(const u of UPS)META.lv[u.id]=5;applyPermanentStats();saveMeta();if(STNOPEN)openStation(STNOPEN);say('六项强化全满');}else if(k==='gem'){META.gem+=500;saveMeta();if(STNOPEN)openStation(STNOPEN);say('+500 水晶');}else if(k==='cu'){P.copper=(P.copper||0)+500;say('+500 铜币');}
+    else if(k==='learnall'){META.magic.elements=Object.keys(SPELL_POOLS);META.magic.learned=Object.keys(CHARGE_SPELLS);saveMeta();if(STNOPEN)openStation(STNOPEN);say('已学会全部元素和法术');}else if(k==='tower3'){META.magic.tower=3;grantTowerBasics();META.magic.loadout=validMagicLoadout(META.magic.loadout);saveMeta();if(STNOPEN)openStation(STNOPEN);say('法师塔已升到 3 阶');}else if(k==='towerdown'){META.magic.tower=Math.max(1,towerLevel()-1);META.magic.loadout=validMagicLoadout(META.magic.loadout);if(P.loadout)Object.assign(P.loadout,validMagicLoadout(P.loadout));P.ch=-1;saveMeta();if(STNOPEN)openStation(STNOPEN);say('法师塔降至 '+towerLevel()+' 阶');}else if(k==='shards'){META.towerShards+=2;saveMeta();if(STNOPEN)openStation(STNOPEN);say('塔之碎片 +2');}else if(k==='maxups'){for(const u of UPS)META.lv[u.id]=5;applyPermanentStats();saveMeta();if(STNOPEN)openStation(STNOPEN);say('六项强化全满');}else if(k==='gem'){META.gem+=500;saveMeta();if(STNOPEN)openStation(STNOPEN);say('+500 水晶');}else if(k==='cu'){P.copper=(P.copper||0)+500;say('+500 铜币');}
     else if(k==='rune1'||k==='rune3'){const ids=['multi','pierce','split','home','size','rate','dmg','chargeFast','holdLong','burnSpread','iceShard','chainPlus','wetLong'];const id=ids[Math.random()*ids.length|0];const sl=Math.random()<.5?0:1;P.bless=P.bless||[[],[]];P.bless[sl].push({id,rar:k==='rune3'?3:1+(Math.random()*3|0)});syncSpells();say(`祝福：${['左键','右键'][sl]} ${id}`);}
     else if(k==='pack'){if(MODE==='wild')spawnPack();}else if(k==='elite'){if(MODE==='wild'){spawnPack();for(const z of Z.slice(-6)){z.hp*=4;z.mhp*=4;z.big=1.4;}}}
     else if(k==='killall'){for(const z of Z)if(z.hp>0&&Math.hypot(z.x-P.x,z.z-P.z)<30)hurt(z,99999,P.x,P.z,3,{noStack:1});}
     else if(k==='peace'){peace=!peace;say('怪物不动 '+(peace?'开':'关'));}
     else if(k==='tpx'){if(MODE==='wild')tp(EX.x,EX.z);}else if(k==='tpa'){const L=(W().altars||[]).filter(a=>!a.used);const a=near(L);if(a)tp(a.x,a.z);}
     else if(k==='tpc'){const a=near(camps.map(([x,z])=>({x:x+.5,z:z+.5})));if(a)tp(a.x,a.z+3);}else if(k==='tpch'){const a=near(CH.filter(c=>!c.open));if(a)tp(a.x,a.z);}
-    else if(k==='edge'){EDGE=!EDGE;}else if(k==='resetsave'){try{localStorage.clear();}catch(err){}location.reload();}});
+    else if(k==='edge'){EDGE=!EDGE;}else if(k==='resetsave'){if(!confirm('重置游戏存档？法师塔将回到 1 阶，水晶和解锁记录会清空。'))return;try{localStorage.removeItem('wildmage');}catch(err){}location.reload();}});
   window.__dbgTick=dt=>{if(!P)return;if(god){P.hp=P.mhp;P.inv=Math.max(P.inv,.1);}if(mpInf)P.mp=P.mmp;if(peace)for(const z of Z){if(z.hp>0){z.st='idle';z.atk=1;z.wT=1;}}
     fc++;ft+=dt;if(ft>.5){fps=Math.round(fc/ft);fc=0;ft=0;const el=$('dbgfps');if(el)el.textContent=`FPS ${fps}　怪物 ${Z.filter(z=>z.hp>0).length}　位置 ${P.x.toFixed(1)},${P.z.toFixed(1)}`;}};}
 /* ===== [调试] 结束 ===== */
@@ -1421,6 +1463,34 @@ let tipI=Math.random()*TIPS.length|0;const tipT=setInterval(()=>{const t=$('tip'
 let LDN=0;const LDT=24;function ldTick(){LDN++;const i=$('ldbar')?.firstChild;if(i)i.style.width=Math.min(100,LDN/LDT*100)+'%';}
 $('go').textContent='载入中…';
 /* ===== [背包] 开始 ===== */
+/* 营地建筑的碰撞/遮挡随当前贴图尺寸更新；轻装饰只做重叠淡出。 */
+const CAMP_DETAIL={towerCells:new Set(),towerSignature:'',fountain:null,time:0};
+function syncTowerBounds(){
+ if(MODE!=='camp')return;const tw=CAMPSPR.tower;if(!tw?.sp)return;const sp=tw.sp,w=sp.scale.x,h=sp.scale.y,key=[towerLevel(),w,h,sp.position.x,sp.position.z].join(':');
+ if(key===CAMP_DETAIL.towerSignature)return;CAMP_DETAIL.towerSignature=key;CAMP_DETAIL.towerCells.clear();
+ const fr=PROP['tower'+towerLevel()]?.[0];let xmin=0,xmax=1;
+ if(fr){const image=fr.t.image,g=image.getContext?.('2d');if(g){const data=g.getImageData(0,0,fr.w,fr.h).data;let lo=fr.w,hi=0;for(let y=Math.floor(fr.h*.8);y<fr.h;y++)for(let x=0;x<fr.w;x++)if(data[(y*fr.w+x)*4+3]>70){lo=Math.min(lo,x);hi=Math.max(hi,x);}if(lo<=hi){xmin=lo/fr.w;xmax=(hi+1)/fr.w;}}}
+ const left=sp.position.x+(xmin-.5)*w,right=sp.position.x+(xmax-.5)*w,depth=Math.max(.9,Math.min(h*.24,w*.38));
+ const back=sp.position.z-depth*.8,front=sp.position.z+depth*.2;
+ for(let z=Math.floor(back);z<Math.ceil(front);z++)for(let x=Math.floor(left);x<Math.ceil(right);x++)if(x>0&&z>0&&x<MW-1&&z<MH-1)CAMP_DETAIL.towerCells.add(z*MW+x);
+ let o=OCC.find(o=>o.s===sp);if(!o){o={s:sp,o:1};OCC.push(o);}Object.assign(o,{x:sp.position.x,z:sp.position.z,w,h});flowT=0;
+ if(P)unstick(P);
+}
+function resetCampDetails(){
+ CAMP_DETAIL.towerCells.clear();CAMP_DETAIL.towerSignature='';
+ if(CAMP_DETAIL.fountain){const g=CAMP_DETAIL.fountain;scene.remove(g);g.traverse(o=>{o.geometry?.dispose();if(o.material)o.material.dispose();});CAMP_DETAIL.fountain=null;}
+}
+function tickFountain(dt){
+ if(MODE!=='camp'||!CAMPSPR.fountain)return;
+ let g=CAMP_DETAIL.fountain;
+ if(!g){g=new THREE.Group();g.userData.drops=[];g.userData.rings=[];const pos=CAMPSPR.fountain.sp.position;g.position.set(pos.x,.2,pos.z+.12);scene.add(g);CAMP_DETAIL.fountain=g;
+ for(let j=0;j<14;j++){const m=new THREE.Mesh(new THREE.SphereGeometry(.028,4,4),new THREE.MeshBasicMaterial({color:'#68b6a4',transparent:true,opacity:.55,depthWrite:false}));g.add(m);g.userData.drops.push({m,t:R(0,1),a:R(0,Math.PI*2)});}
+ for(let j=0;j<8;j++){const m=new THREE.Mesh(new THREE.RingGeometry(.83,1,24),new THREE.MeshBasicMaterial({color:'#68ac9c',transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide}));m.rotation.x=-Math.PI/2;m.position.y=.025;g.add(m);g.userData.rings.push({m,t:j/8,T:1.8});}}
+ for(const p of g.userData.drops){p.t+=dt*1.1;if(p.t>=1){p.t-=1;p.a=R(0,Math.PI*2);const ring=PICK(g.userData.rings);ring.t=0;ring.m.position.x=Math.cos(p.a)*.58;ring.m.position.z=Math.sin(p.a)*.28;}
+ const t=p.t;p.m.position.set(Math.cos(p.a)*(.42+t*.17),1.05*(1-t*t),Math.sin(p.a)*(.25+t*.1));p.m.material.opacity=t>.87?(1-t)*4:.5;}
+ for(const p of g.userData.rings){p.t+=dt;const t=Math.min(1,p.t/p.T);p.m.scale.setScalar(.06+t*.35);p.m.material.opacity=(1-t)*.2;}
+}
+
 /* 营地篝火使用渲染时间，营地 S.t 固定为零时也持续活动。 */
 const CAMP_FIRE={time:0,group:null,embers:null,sparks:[],smoke:[],light:1,target:1,next:0,smokeTex:null};
 function resetCampFire(){
@@ -1447,16 +1517,16 @@ function tickCampFire(dt){
 }
 
 function renderSpellLearning(){
- const el=LEARN_ELEMENT,known=elementKnown(el),level=towerLevel(),cost=TOWER.upgrade[level];
+ const el=LEARN_ELEMENT,known=elementKnown(el),level=towerLevel(),cost=TOWER.upgrade[level],elementCost=elementLearnCost(el),elementLocked=el==='arcane'&&level<3;
  $('stnT').textContent=`法师塔 · ${level} 阶`;
  $('gem').textContent=`仓库水晶：${META.gem}　塔之碎片：${META.towerShards}`;
  $('stnD').textContent=`当前最多蓄力 ${level} 段；升级塔会赠送所有已解锁元素的下一段基础法术。`;
  const upgrade=cost?`<button class="dp-btn" id="towerUpgrade" ${META.gem<cost.gem||META.towerShards<cost.shards?'disabled':''}>升到 ${level+1} 阶 · ${cost.shards} 塔之碎片 + ${cost.gem} 水晶</button>`:'<span>法师塔已满阶</span>';
- const body=known?SPELL_POOLS[el].map((pool,j)=>`<div class="dp-sec"><h4>${j+1} 段${j>=level?' · 塔等级未开放':''}</h4><div class="dp-row">${pool.map(([n,id],k)=>{const learned=META.magic.learned.includes(id),locked=j>=level;return `<div class="up"><b>${n}</b><button data-learn="${id}" ${locked||learned||META.gem<MAGIC.learnCost[j]?'disabled':''}>${locked?'需要 '+(j+1)+' 阶法师塔':learned?(k===0?'基础已学':'已学会'):'学习 · '+MAGIC.learnCost[j]+' 水晶'}</button></div>`;}).join('')}</div></div>`).join(''):`<div class="dp-sec"><h4>${EL[el].n}元素尚未解锁</h4><p>解锁后立即掌握当前塔等级可用的基础法术。</p><button class="dp-btn" id="unlockElement" ${META.gem<TOWER.elementCost?'disabled':''}>学习${EL[el].n}元素 · ${TOWER.elementCost} 水晶</button></div>`;
+ const body=known?SPELL_POOLS[el].map((pool,j)=>`<div class="dp-sec"><h4>${j+1} 段${j>=level?' · 塔等级未开放':''}</h4><div class="dp-row">${pool.map(([n,id],k)=>{const learned=META.magic.learned.includes(id),locked=j>=level;return `<div class="up"><b>${n}</b><button data-learn="${id}" ${locked||learned||META.gem<MAGIC.learnCost[j]?'disabled':''}>${locked?'需要 '+(j+1)+' 阶法师塔':learned?(k===0?'基础已学':'已学会'):'学习 · '+MAGIC.learnCost[j]+' 水晶'}</button></div>`;}).join('')}</div></div>`).join(''):`<div class="dp-sec"><h4>${EL[el].n}元素尚未解锁</h4><p>解锁后立即掌握当前塔等级可用的基础法术。</p><button class="dp-btn" id="unlockElement" ${elementLocked||META.gem<elementCost?'disabled':''}>${elementLocked?'需要 3 阶法师塔':'学习'+EL[el].n+'元素 · '+elementCost+' 水晶'}</button></div>`;
  $('ups').innerHTML=`<div class="dp-wrap"><div class="dp-sec"><h4>升级法师塔</h4>${upgrade}</div><div class="dp-row">${Object.keys(SPELL_POOLS).map(e=>`<button class="dp-btn ${e===el?'on':''}" data-learn-el="${e}" style="border-color:${EL[e].c}">${EL[e].n}${elementKnown(e)?'':'（未学）'}</button>`).join('')}</div>${body}</div>`;
  for(const b of $('ups').querySelectorAll('[data-learn-el]'))b.onclick=()=>{LEARN_ELEMENT=b.dataset.learnEl;renderSpellLearning();};
  for(const b of $('ups').querySelectorAll('[data-learn]'))b.onclick=()=>{const sp=CHARGE_SPELLS[b.dataset.learn],price=MAGIC.learnCost[sp.stage-1];if(!elementKnown(sp.el)||sp.stage>towerLevel()||META.magic.learned.includes(sp.id)||META.gem<price)return;META.gem-=price;META.magic.learned.push(sp.id);saveMeta();AUDIO.sfx('upgrade');renderSpellLearning();};
- if($('unlockElement'))$('unlockElement').onclick=()=>{if(elementKnown(el)||META.gem<TOWER.elementCost)return;META.gem-=TOWER.elementCost;META.magic.elements.push(el);grantTowerBasics();saveMeta();AUDIO.sfx('upgrade');renderSpellLearning();};
+ if($('unlockElement'))$('unlockElement').onclick=()=>{if(elementKnown(el)||elementLocked||META.gem<elementCost)return;META.gem-=elementCost;META.magic.elements.push(el);grantTowerBasics();saveMeta();AUDIO.sfx('upgrade');renderSpellLearning();};
  if($('towerUpgrade'))$('towerUpgrade').onclick=()=>{const c=TOWER.upgrade[towerLevel()];if(!c||META.gem<c.gem||META.towerShards<c.shards)return;META.gem-=c.gem;META.towerShards-=c.shards;META.magic.tower++;grantTowerBasics();META.magic.loadout=validMagicLoadout(META.magic.loadout);saveMeta();AUDIO.sfx('upgrade');renderSpellLearning();};
 }
 let LEARN_ELEMENT='fire';
@@ -1494,7 +1564,7 @@ const BAG_SYS=(()=>{
     shield:{n:'护盾卷轴',price:25,d:'展开临时护盾抵挡伤害'},
     recall:{n:'回城卷轴',price:40,d:'应急安全撤回营地'}
   };
-  const EL_LIST=['fire','ice','thunder','water','earth'];
+  const EL_LIST=['fire','ice','thunder','water','earth','arcane'];
   const DEFAULT_STASH=()=>({scrolls:{nova:1,storm:1,flame:1},items:{bomb:3,shield:1,recall:1},runes:[]});
 
   function ensureStash(){
@@ -1663,6 +1733,7 @@ const BAG_SYS=(()=>{
   // 共享全局接口：祭坛 AI 会调用 window.GAME.addItem(item)
   window.GAME=window.GAME||{};
   window.GAME.addItem=addItem;
+  window.GAME.addEnemyProjectile=addEnemyProjectile;
   window.GAME.addTowerShard=(n=1)=>addItem({type:'material',id:'towerShard',n});
 
   function getRefItem(ref){
@@ -2250,6 +2321,7 @@ const BLESSINGS={
  chainPlus:{n:'雷电延伸',d:r=>`这只手连锁次数 +${2*r}`},elemCrit:{n:'雷霆暴击',d:r=>`这只手雷系暴击率 +${6*r}%`},
  waterPush:{n:'强劲水压',d:r=>`这只手击退力 +${25*r}%`},waterPull:{n:'深流牵引',d:r=>`这只手吸力 +${30*r}%`},
  iceSlow:{n:'刺骨寒冷',d:r=>`这只手减速强度增加 ${5*r}%`},iceFreeze:{n:'凝霜',d:r=>`这只手冰冻时间 +${20*r}%`},
+ arcaneHome:{n:'奥术导引',d:r=>`这只手奥术飞弹追踪力度提高 ${50*r}%`},arcaneCd:{n:'奥术加速',d:r=>`这只手奥术技能冷却缩短 ${Math.round((1-Math.pow(.85,r))*100)}%`},
  earthTime:{n:'坚固岩层',d:r=>`这只手土系挡路时间 +${(.5*r).toFixed(1)} 秒`},earthReflect:{n:'棱角岩壁',d:r=>`敌人碰到这只手的障碍，每 0.4 秒受到 ${12*r} 反伤`},
  life:{n:'生命祝福',d:r=>`最大生命 +${10*r}% 并补充新增生命`,apply:(p,r)=>{const old=p.mhp;p.g.mhpMul+=.1*r;recalcAltarMhp(p);p.hp=Math.min(p.mhp,p.hp+p.mhp-old);}},
  speed:{n:'轻盈步伐',d:r=>`移动速度 +${6*r}%`,apply:(p,r)=>p.g.ms+=.06*r},
@@ -2260,7 +2332,7 @@ const BLESSINGS={
  fullEcho:{n:'满蓄回响',epic:1,d:()=> '每次蓄力到满时，额外免费施放一次这只手的二段法术',apply:p=>p.g.fullEcho=1},
  dualReaction:{n:'双手共鸣',epic:1,d:()=> '左右手在 3 秒内命中同一敌人时，元素反应伤害 ×2',apply:p=>p.g.dualReaction=1}
 };
-const ELEMENT_BLESS={fire:['burnTime','burnDmg'],thunder:['chainPlus','elemCrit'],water:['waterPush','waterPull'],ice:['iceSlow','iceFreeze'],earth:['earthTime','earthReflect']};
+const ELEMENT_BLESS={arcane:['arcaneHome','arcaneCd'],fire:['burnTime','burnDmg'],thunder:['chainPlus','elemCrit'],water:['waterPush','waterPull'],ice:['iceSlow','iceFreeze'],earth:['earthTime','earthReflect']};
 function rollAltarCards(al){
  if(al.type==='curse')return shuffleArr(ALTARS.curses).slice(0,3).map(curse=>({kind:'curse',curse}));
  const min=ALTARS.types[al.type].minRar||1,els=getAltarLoadoutEl();
