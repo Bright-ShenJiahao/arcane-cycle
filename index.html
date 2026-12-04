@@ -63,7 +63,7 @@ canvas#c{position:absolute;inset:0;width:100vw;height:100vh;image-rendering:pixe
 #arw i{position:absolute;left:-12px;top:-8px;width:0;height:0;border-left:24px solid #60d0ff;border-top:8px solid transparent;border-bottom:8px solid transparent;filter:drop-shadow(2px 2px 0 #000)}
 #bar{position:absolute;left:50%;top:62%;transform:translateX(-50%);width:160px;height:10px;background:#101418;box-shadow:0 0 0 2px #000;display:none}
 #bar i{display:block;height:100%;background:#60d0ff}
-.tb{position:absolute;z-index:4;width:62px;height:62px;border-radius:50%;background:rgba(30,24,20,.6);border:3px solid rgba(240,200,120,.7);color:#ffe0a0;font:inherit;font-size:15px;display:none;align-items:center;justify-content:center}
+.tb[hidden]{display:none!important}.tb{position:absolute;z-index:4;width:62px;height:62px;border-radius:50%;background:rgba(30,24,20,.6);border:3px solid rgba(240,200,120,.7);color:#ffe0a0;font:inherit;font-size:15px;display:none;align-items:center;justify-content:center}
 body.touch .tb{display:flex}
 .stk{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;border:2px solid rgba(240,200,120,.55);z-index:3;pointer-events:none;display:none}
 .stk i{position:absolute;left:50%;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:rgba(240,200,120,.55)}
@@ -93,7 +93,7 @@ const R=(a,b)=>a+Math.random()*(b-a),RI=(a,b)=>Math.floor(R(a,b+1)),PICK=a=>a[Ma
 const TOUCH=matchMedia('(pointer: coarse)').matches;if(TOUCH)document.body.classList.add('touch');
 
 /* ============ 渲染器：低分辨率画，再放大成像素颗粒 ============ */
-const PXS=2;let camK=1;
+let PXS=2;let camK=1;
 const cv=$('c'),renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(1);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
 const STY=!/[?&]old/.test(location.search);let EDGE=STY;
@@ -144,7 +144,7 @@ function mistTick(dt){if(!MISTW)MISTW=new THREE.Color('#ffffff');const on=MODE==
     m.material.color.copy(scene.fog.color).lerp(MISTW,.35);const d=Math.hypot(dx,dz);m.material.opacity=Math.min(.15,Math.max(0,(d-5)/14))*(.75+Math.sin(m.userData.ph)*.25);}}
 const scene=new THREE.Scene();scene.background=new THREE.Color(STY?'#1e2238':'#3a3226');scene.fog=new THREE.Fog(STY?'#2a2e4a':'#4a4030',60,120);
 const camera=new THREE.PerspectiveCamera(40,1,1,200);
-function fit(){renderer.setSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS),false);edgeSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS));camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camK=camera.aspect<1.4?Math.pow(1.4/camera.aspect,.75):1;}
+function fit(){PXS=Math.max(.6,Math.min(2,Math.min(innerWidth,innerHeight)/400));renderer.setSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS),false);edgeSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS));camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camK=camera.aspect<1.4?Math.pow(1.4/camera.aspect,.75):1;}
 /* 像素描边：仿 three.js RenderPixelatedPass，用法线和深度在棱角处加亮边、轮廓加暗边；人物贴片和透明特效不参与 */
 let rtB,rtN;const nrmMat=new THREE.MeshNormalMaterial();
 const edgeMat=new THREE.ShaderMaterial({uniforms:{tD:{value:null},tDep:{value:null},tN:{value:null},res:{value:new THREE.Vector4()},nS:{value:.35},dS:{value:.45},cn:{value:1},cf:{value:200},rage:{value:0},rageStart:{value:.3},rageEnd:{value:.66}},
@@ -2821,4 +2821,8 @@ if(window.__w){
 }
 /* ===== [祭坛] 结束 ===== */
 </script>
+<div id="rotTip"><div style="font-size:54px;animation:rotS 1.6s ease-in-out infinite">📱</div><div style="margin-top:14px;font-size:18px;color:#ffd27a">请把手机横过来游玩</div><div style="margin-top:6px;font-size:13px;color:#a09078">奥术轮回需要横屏</div></div>
+<style>#rotTip{display:none;position:fixed;inset:0;z-index:999;background:#0b0a14;color:#fff;flex-direction:column;align-items:center;justify-content:center;font-family:inherit;text-align:center}
+@media (orientation:portrait) and (pointer:coarse){#rotTip{display:flex}}
+@keyframes rotS{0%,20%{transform:rotate(0)}50%,70%{transform:rotate(90deg)}100%{transform:rotate(0)}}</style>
 </body></html>
