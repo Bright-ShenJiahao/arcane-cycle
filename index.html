@@ -101,7 +101,7 @@ const TOUCH=matchMedia('(pointer: coarse)').matches;if(TOUCH)document.body.class
 let PXS=2;let camK=1;
 const cv=$('c'),renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(1);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
-const STY=!/[?&]old/.test(location.search);const PM=true;let PMF=null,PMIMG=null,PMT=null,PMTI=null;let EDGE=STY;
+const STY=!/[?&]old/.test(location.search);const PM=true;let M2D=true,GM=null,GT3=null,GT2=null,PMFULLI=null;const TREESPR=[];function is2D(){return M2D&&!!GT2&&MODE==='wild';}let PMF=null,PMIMG=null,PMT=null,PMTI=null;let EDGE=STY;
 // 分阶光照：4 阶渐变图
 const GRAD=(()=>{const d=new Uint8Array([60,120,190,255]);const t=new THREE.DataTexture(d,4,1,THREE.RedFormat);t.magFilter=t.minFilter=THREE.NearestFilter;t.needsUpdate=true;return t;})();
 const LAM=o=>STY?new THREE.MeshToonMaterial({...o,gradientMap:GRAD}):new THREE.MeshLambertMaterial(o);
@@ -168,7 +168,10 @@ function mistTick(dt){if(!MISTW)MISTW=new THREE.Color('#ffffff');const on=MODE==
     m.material.color.copy(scene.fog.color).lerp(MISTW,.35);const d=Math.hypot(dx,dz);m.material.opacity=Math.min(.15,Math.max(0,(d-5)/14))*(.75+Math.sin(m.userData.ph)*.25);}}
 const scene=new THREE.Scene();scene.background=new THREE.Color(STY?'#1e2238':'#3a3226');scene.fog=new THREE.Fog(STY?'#2a2e4a':'#4a4030',60,120);
 const camera=new THREE.PerspectiveCamera(40,1,1,200);
-function fit(){PXS=Math.max(.6,Math.min(2,Math.min(innerWidth,innerHeight)/400));renderer.setSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS),false);edgeSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS));camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camK=camera.aspect<1.4?Math.pow(1.4/camera.aspect,.75):1;}
+function applyMode2D(){if(GM&&GM.material){GM.material.map=is2D()?GT2:GT3;GM.material.needsUpdate=true;}for(const t of TREESPR)t.visible=!is2D();fit();}
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))return;if(e.code==='KeyV'&&!e.repeat){M2D=!M2D;applyMode2D();const b=document.getElementById('b2d');if(b)b.textContent=M2D?'2D \u2192 3D (V)':'3D \u2192 2D (V)';}});
+{const b=document.createElement('button');b.id='b2d';b.textContent='2D \u2192 3D (V)';b.style.cssText='position:fixed;left:10px;top:58px;z-index:60;padding:4px 8px;font:12px sans-serif;background:#1a1a2ecc;color:#ffe9a8;border:1px solid #8a6a2a;border-radius:4px;cursor:pointer';b.onclick=()=>{M2D=!M2D;applyMode2D();b.textContent=M2D?'2D \u2192 3D (V)':'3D \u2192 2D (V)';};document.body.appendChild(b);}
+function fit(){PXS=Math.max(.6,Math.min(2,Math.min(innerWidth,innerHeight)/400));if(is2D())PXS=1;renderer.setSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS),false);edgeSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS));camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camK=is2D()?1:camera.aspect<1.4?Math.pow(1.4/camera.aspect,.75):1;}
 /* 像素描边：仿 three.js RenderPixelatedPass，用法线和深度在棱角处加亮边、轮廓加暗边；人物贴片和透明特效不参与 */
 let rtB,rtN;const nrmMat=new THREE.MeshNormalMaterial();
 const edgeMat=new THREE.ShaderMaterial({uniforms:{tD:{value:null},tDep:{value:null},tN:{value:null},res:{value:new THREE.Vector4()},nS:{value:.35},dS:{value:.45},cn:{value:1},cf:{value:200},rage:{value:0},rageStart:{value:.3},rageEnd:{value:.66}},
@@ -218,7 +221,7 @@ async function loadArt(){
   const [gf,ga]=await Promise.all([getJSON('art/goblin/frames.json'),getJSON('art/goblin/_atlas/atlas.json')]);
   for(const k of ['goblin','gob_kid','gob_blade','gob_boar','gob_king','gob_thief','gob_merchant','gob_horn','gob_archer','gob_thrower','gob_mage','gob_wolf','gob_shield','gob_ghost','gob_chief','gob_paladin','skeleton','wolf_free']){const im=await loadImg(`art/goblin/_atlas/${k}.png`);GOB[k]={};
     for(const n of Object.keys(ga[k])){const [x,y,w,h]=ga[k][n],[ax,ay]=gf[k][n];GOB[k][n]={t:crop(im,x,y,w,h),w,h,ax,ay};}}
-  if(PM){PMF=await getJSON('art/frlg/forest.json');PMIMG=await loadImg('art/frlg/forest.png');if(!PMIMG)PMF=null;PMT=await getJSON('art/frlg/trees.json');PMTI=await loadImg('art/frlg/trees.png');}
+  if(PM){PMF=await getJSON('art/frlg/forest.json');PMIMG=await loadImg('art/frlg/forest.png');if(!PMIMG)PMF=null;PMT=await getJSON('art/frlg/trees.json');PMTI=await loadImg('art/frlg/trees.png');PMFULLI=await loadImg('art/frlg/forest_full.png');}
   if(PM){const ej=await getJSON('art/pokemon/enemies.json');if(ej){const PMAP={goblin:10,gob_kid:1,gob_thief:1,gob_merchant:10,gob_blade:4,gob_wolf:4,gob_boar:7,gob_shield:7,gob_horn:2,gob_mage:2,gob_archer:5,wolf_free:5,skeleton:5,gob_thrower:8,gob_ghost:8,gob_chief:3,gob_paladin:9,gob_king:6},BIG={gob_chief:1.5,gob_paladin:1.5,gob_king:1.7},PI={};
     for(const d of Object.keys(ej))PI[d]=await loadImg(`art/pokemon/e${d}.png`);
     for(const k in PMAP){const d=PMAP[k],im=PI[d];if(!im)continue;const u=U*1.3*(BIG[k]||1);GOB[k]={};for(const n of Object.keys(ej[d])){const [x,y,w,h,ax,ay]=ej[d][n];GOB[k][n]={t:crop(im,x,y,w,h),w,h,ax,ay,u};}}}}
@@ -233,7 +236,7 @@ async function loadArt(){
 }
 // THREE.Sprite 的着色器取缩放长度，负缩放不会镜像，所以翻转改用镜像贴图
 function flipTex(f){if(!f.tf){const t=f.t.clone();t.wrapS=THREE.RepeatWrapping;t.repeat.x=-1;t.offset.x=1;t.needsUpdate=true;f.tf=t;}return f.tf;}
-function setFrame(a,f,flip){const m=a.s.material,t=flip?flipTex(f):f.t;if(m.map!==t){m.map=t;m.needsUpdate=true;}a.s.center.set(flip?1-f.ax/f.w:f.ax/f.w,1-f.ay/f.h);a.s.scale.set(f.w*(f.u||U)*a.k,f.h*(f.u||U)*a.k,1);}
+function setFrame(a,f,flip){const m=a.s.material,t=flip?flipTex(f):f.t;if(m.map!==t){m.map=t;m.needsUpdate=true;}a.s.center.set(flip?1-f.ax/f.w:f.ax/f.w,1-f.ay/f.h);const q=is2D()?1.8:1;a.s.scale.set(f.w*(f.u||U)*a.k*q,f.h*(f.u||U)*a.k*q,1);}
 const shadowGeo=new THREE.CircleGeometry(.4,10);shadowGeo.rotateX(-Math.PI/2);const shadowMat=new THREE.MeshBasicMaterial({color:'#000',transparent:true,opacity:.35,depthWrite:false});
 function actor(k=1){const s=new THREE.Sprite(new THREE.SpriteMaterial({transparent:true,alphaTest:.1}));const sh=new THREE.Mesh(shadowGeo,shadowMat);sh.scale.setScalar(k*1.2);scene.add(s,sh);return {s,sh,k};}
 function dropActor(a){scene.remove(a.s,a.sh);a.s.material.dispose();}
@@ -334,9 +337,9 @@ function buildWorld(){
       const T=TXD[TN[t]]||TXD.grass,k=((py%T.h)*T.w+(px%T.w))*4;o[i]=T.d[k];o[i+1]=T.d[k+1];o[i+2]=T.d[k+2];o[i+3]=255;}
     g.putImageData(id,0,0);});
   groundCtx=groundTex.image.getContext('2d');
-  const gm=new THREE.Mesh(new THREE.PlaneGeometry(MW,MH),LAM({map:groundTex}));gm.rotation.x=-Math.PI/2;gm.position.set(MW/2,0,MH/2);gm.receiveShadow=true;world.add(gm);
+  const gm=new THREE.Mesh(new THREE.PlaneGeometry(MW,MH),LAM({map:groundTex}));gm.rotation.x=-Math.PI/2;gm.position.set(MW/2,0,MH/2);gm.receiveShadow=true;world.add(gm);GM=gm;GT3=groundTex;GT2=null;TREESPR.length=0;if(PM&&PMF&&PMFULLI&&MODE==='wild')GT2=tex(MW*GT,MH*GT,(g,W,H)=>{g.imageSmoothingEnabled=false;g.drawImage(PMFULLI,0,0,W,H);});applyMode2D();
   // 火红叶绿版：树从地面里拆出来，竖立成贴片（1 地图格 = 2 单位）
-  if(PM&&PMF&&PMT&&PMTI&&MODE==='wild'){for(const [bx,by,hp,i] of PMT.list){const wu=6,hu=hp/8,X=(bx+1.5)*2,Z=(by+hp/16)*2,t=crop(PMTI,0,i*32,48,hp);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,alphaTest:.1,transparent:true,color:'#d6dae2'}));sp.center.set(.5,0);sp.scale.set(wu,hu,1);sp.position.set(X,0,Z);world.add(sp);if(hu>1.5)OCC.push({s:sp,x:X,z:Z,w:wu,h:hu,o:1});}}
+  if(PM&&PMF&&PMT&&PMTI&&MODE==='wild'){for(const [bx,by,hp,i] of PMT.list){const wu=6,hu=hp/8,X=(bx+1.5)*2,Z=(by+hp/16)*2,t=crop(PMTI,0,i*32,48,hp);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,alphaTest:.1,transparent:true,color:'#d6dae2'}));sp.center.set(.5,0);sp.scale.set(wu,hu,1);sp.position.set(X,0,Z);world.add(sp);TREESPR.push(sp);if(hu>1.5)OCC.push({s:sp,x:X,z:Z,w:wu,h:hu,o:1});}}
   // 树
   const caster=(geo,x,y,z)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));m.position.set(x,y,z);m.castShadow=true;world.add(m);return m;};
   const barkT=imgTex('bark',true),trunkM=LAM(barkT?{map:barkT}:{color:'#5a3a20'}),shM=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
@@ -1509,6 +1512,7 @@ function draw(dt){
   drawMapRoles();
   // 镜头
   // 镜头只跟主角，不再随瞄准方向摆动；位置按渲染像素对齐，避免像素画面跟随时闪烁（减少头晕）
+  if(is2D()){const m=innerHeight>=560?2:1,Hr=renderer.domElement.height;camera.up.set(0,0,-1);camOff.set(0,Hr/(16*m*2*Math.tan(camera.fov*Math.PI/360)),0);}else{camera.up.set(0,1,0);camOff.set(0,30,15);}
   look.set(P.x,0,P.z);const sh=0;S.shake=0;
   camera.position.lerp(tmpV.copy(look).addScaledVector(camOff,camK).add(new THREE.Vector3(R(-sh,sh),R(-sh,sh),0)),Math.min(1,dt*10));
   {const dist=camOff.length()*camK,upp=2*dist*Math.tan(camera.fov*Math.PI/360)/Math.max(1,renderer.domElement.height);camera.position.x=Math.round(camera.position.x/upp)*upp;camera.position.z=Math.round(camera.position.z/upp)*upp;}camera.lookAt(camera.position.x,0,camera.position.z-camOff.z*camK);
