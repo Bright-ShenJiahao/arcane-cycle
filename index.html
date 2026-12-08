@@ -168,7 +168,9 @@ function mistTick(dt){if(!MISTW)MISTW=new THREE.Color('#ffffff');const on=MODE==
     m.material.color.copy(scene.fog.color).lerp(MISTW,.35);const d=Math.hypot(dx,dz);m.material.opacity=Math.min(.15,Math.max(0,(d-5)/14))*(.75+Math.sin(m.userData.ph)*.25);}}
 const scene=new THREE.Scene();scene.background=new THREE.Color(STY?'#1e2238':'#3a3226');scene.fog=new THREE.Fog(STY?'#2a2e4a':'#4a4030',60,120);
 const camera=new THREE.PerspectiveCamera(40,1,1,200);
-function applyMode2D(){if(GM&&GM.material){GM.material.map=is2D()?GT2:GT3;GM.material.needsUpdate=true;}for(const t of TREESPR)t.visible=!is2D();fit();}
+window.__DBG={get Z(){return Z},hit:(x,z)=>hitWall(x,z,.3)};
+function applyCol(){if(!PM||!PMF||MODE!=='wild'||!solid||!MAP.hard)return;const C=(M2D&&PMF.col2d)||PMF.col;for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){const v=C[(y>>1)*PMF.w+(x>>1)]==='1'?1:0;solid[y*MW+x]=v;MAP.hard[y*MW+x]=v;}if(P&&typeof unstick==='function')unstick(P);}
+function applyMode2D(){applyCol();if(GM&&GM.material){GM.material.map=is2D()?GT2:GT3;GM.material.needsUpdate=true;}for(const t of TREESPR)t.visible=!is2D();fit();}
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))return;if(e.code==='KeyV'&&!e.repeat){M2D=!M2D;applyMode2D();const b=document.getElementById('b2d');if(b)b.textContent=M2D?'2D \u2192 3D (V)':'3D \u2192 2D (V)';}});
 {const b=document.createElement('button');b.id='b2d';b.textContent='2D \u2192 3D (V)';b.style.cssText='position:fixed;left:10px;top:58px;z-index:60;padding:4px 8px;font:12px sans-serif;background:#1a1a2ecc;color:#ffe9a8;border:1px solid #8a6a2a;border-radius:4px;cursor:pointer';b.onclick=()=>{M2D=!M2D;applyMode2D();b.textContent=M2D?'2D \u2192 3D (V)':'3D \u2192 2D (V)';};document.body.appendChild(b);}
 function fit(){PXS=Math.max(.6,Math.min(2,Math.min(innerWidth,innerHeight)/400));if(is2D())PXS=1;renderer.setSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS),false);edgeSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS));camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camK=is2D()?1:camera.aspect<1.4?Math.pow(1.4/camera.aspect,.75):1;}
@@ -269,7 +271,7 @@ function newSite(kind,x,z,rot=RI(0,3)){const r={small:5,large:8,lumber:6,mine:6,
  return site;}
 function planFRLG(set,trees,rocks){
  MAP.sites=[];MAP.regions=[{x:MW/2,z:MH/2,type:'grass'}];MAP.walls=[];MAP.decor=[];MAP.roads=[];MAP.exits=[];MAP.fort=null;MAP.bounds=null;MAP.showBounds=false;MAP.ruinNight=false;MAP.reserved=new Uint8Array(MW*MH);MAP.zone=new Uint8Array(MW*MH);MAP.roadMask=new Uint8Array(MW*MH);
- for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){set(x,y,GRASS);solid[y*MW+x]=PMF.col[(y>>1)*PMF.w+(x>>1)]==='1'?1:0;}
+ for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){set(x,y,GRASS);solid[y*MW+x]=((M2D&&PMF.col2d)||PMF.col)[(y>>1)*PMF.w+(x>>1)]==='1'?1:0;}
  MAP.hard=solid.slice();
  const near=(bx,bz)=>{let best=null,bd=1e9;for(let y=2;y<MH-2;y++)for(let x=2;x<MW-2;x++){if(solid[y*MW+x])continue;const d=(x-bx)**2+(y-bz)**2;if(d<bd){bd=d;best=[x+.5,y+.5];}}return best;};
  MAP.spawn=near(59,118);
