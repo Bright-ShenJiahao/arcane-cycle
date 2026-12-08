@@ -101,7 +101,7 @@ const TOUCH=matchMedia('(pointer: coarse)').matches;if(TOUCH)document.body.class
 let PXS=2;let camK=1;
 const cv=$('c'),renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(1);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
-const STY=!/[?&]old/.test(location.search);const PM=true;let PMF=null,PMIMG=null;let EDGE=STY;
+const STY=!/[?&]old/.test(location.search);const PM=true;let PMF=null,PMIMG=null,PMT=null,PMTI=null;let EDGE=STY;
 // 分阶光照：4 阶渐变图
 const GRAD=(()=>{const d=new Uint8Array([60,120,190,255]);const t=new THREE.DataTexture(d,4,1,THREE.RedFormat);t.magFilter=t.minFilter=THREE.NearestFilter;t.needsUpdate=true;return t;})();
 const LAM=o=>STY?new THREE.MeshToonMaterial({...o,gradientMap:GRAD}):new THREE.MeshLambertMaterial(o);
@@ -218,7 +218,7 @@ async function loadArt(){
   const [gf,ga]=await Promise.all([getJSON('art/goblin/frames.json'),getJSON('art/goblin/_atlas/atlas.json')]);
   for(const k of ['goblin','gob_kid','gob_blade','gob_boar','gob_king','gob_thief','gob_merchant','gob_horn','gob_archer','gob_thrower','gob_mage','gob_wolf','gob_shield','gob_ghost','gob_chief','gob_paladin','skeleton','wolf_free']){const im=await loadImg(`art/goblin/_atlas/${k}.png`);GOB[k]={};
     for(const n of Object.keys(ga[k])){const [x,y,w,h]=ga[k][n],[ax,ay]=gf[k][n];GOB[k][n]={t:crop(im,x,y,w,h),w,h,ax,ay};}}
-  if(PM){PMF=await getJSON('art/frlg/forest.json');PMIMG=await loadImg('art/frlg/forest.png');if(!PMIMG)PMF=null;}
+  if(PM){PMF=await getJSON('art/frlg/forest.json');PMIMG=await loadImg('art/frlg/forest.png');if(!PMIMG)PMF=null;PMT=await getJSON('art/frlg/trees.json');PMTI=await loadImg('art/frlg/trees.png');}
   if(PM){const ej=await getJSON('art/pokemon/enemies.json');if(ej){const PMAP={goblin:10,gob_kid:1,gob_thief:1,gob_merchant:10,gob_blade:4,gob_wolf:4,gob_boar:7,gob_shield:7,gob_horn:2,gob_mage:2,gob_archer:5,wolf_free:5,skeleton:5,gob_thrower:8,gob_ghost:8,gob_chief:3,gob_paladin:9,gob_king:6},BIG={gob_chief:1.5,gob_paladin:1.5,gob_king:1.7},PI={};
     for(const d of Object.keys(ej))PI[d]=await loadImg(`art/pokemon/e${d}.png`);
     for(const k in PMAP){const d=PMAP[k],im=PI[d];if(!im)continue;const u=U*1.3*(BIG[k]||1);GOB[k]={};for(const n of Object.keys(ej[d])){const [x,y,w,h,ax,ay]=ej[d][n];GOB[k][n]={t:crop(im,x,y,w,h),w,h,ax,ay,u};}}}}
@@ -335,6 +335,8 @@ function buildWorld(){
     g.putImageData(id,0,0);});
   groundCtx=groundTex.image.getContext('2d');
   const gm=new THREE.Mesh(new THREE.PlaneGeometry(MW,MH),LAM({map:groundTex}));gm.rotation.x=-Math.PI/2;gm.position.set(MW/2,0,MH/2);gm.receiveShadow=true;world.add(gm);
+  // 火红叶绿版：树从地面里拆出来，竖立成贴片（1 地图格 = 2 单位）
+  if(PM&&PMF&&PMT&&PMTI&&MODE==='wild'){for(const [bx,by,hp,i] of PMT.list){const wu=6,hu=hp/8,X=(bx+1.5)*2,Z=(by+hp/16)*2,t=crop(PMTI,0,i*32,48,hp);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:t,alphaTest:.1,transparent:true,color:'#d6dae2'}));sp.center.set(.5,0);sp.scale.set(wu,hu,1);sp.position.set(X,0,Z);world.add(sp);if(hu>1.5)OCC.push({s:sp,x:X,z:Z,w:wu,h:hu,o:1});}}
   // 树
   const caster=(geo,x,y,z)=>{const m=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false}));m.position.set(x,y,z);m.castShadow=true;world.add(m);return m;};
   const barkT=imgTex('bark',true),trunkM=LAM(barkT?{map:barkT}:{color:'#5a3a20'}),shM=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false});
@@ -347,7 +349,7 @@ function buildWorld(){
     if(pine){const t=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,.8,5),trunkM);t.position.set(X,.4,Z);t.castShadow=true;world.add(t);const hh=R(2.4,3.6);for(let k=0;k<3;k++){const c=new THREE.Mesh(new THREE.ConeGeometry(1.15-k*.3,hh*.45,7),shM);c.position.set(X,.8+k*hh*.24+hh*.2,Z);c.castShadow=true;world.add(c);}leafSpr('leaf_pine',X,.5,Z,hh*.95,tn);continue;}
     const t=new THREE.Mesh(new THREE.CylinderGeometry(.15,.2,1.3,5),trunkM);t.position.set(X,.65,Z);t.castShadow=true;world.add(t);const rr=R(1,1.35),l=new THREE.Mesh(new THREE.IcosahedronGeometry(rr,0),shM);l.position.set(X,1.95,Z);l.castShadow=true;world.add(l);leafSpr('leaf_round',X,1.0,Z,rr*2.4,tn);}
   // 灌木、树桩、倒木（装饰，不挡路）；遗迹旁的枯树
-  for(let i=0;i<(MODE==='camp'?14:200);i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(MODE==='wild'&&(MAP.roadMask[y*MW+x]||MAP.reserved[y*MW+x]))continue;if(solid[y*MW+x]||!(tile[y*MW+x]===GRASS||tile[y*MW+x]===MOSS))continue;const X=x+R(.2,.8),Z=y+R(.2,.8);
+  for(let i=0;i<(MODE==='camp'?14:(PM&&PMF?0:200));i++){const x=RI(2,MW-3),y=RI(2,MH-3);if(MODE==='wild'&&(MAP.roadMask[y*MW+x]||MAP.reserved[y*MW+x]))continue;if(solid[y*MW+x]||!(tile[y*MW+x]===GRASS||tile[y*MW+x]===MOSS))continue;const X=x+R(.2,.8),Z=y+R(.2,.8);
     if(!PROP){leafSpr('leaf_bush',X,0,Z,R(.9,1.3),'#b0bccc');continue;}const r=Math.random(),n=r<.7?'bush':r<.85?'stump':'log';treeSpr(n,X,Z,{bush:R(.8,1.1),stump:.7,log:.75}[n],'#b0bccc');}
   if(MODE!=='wild'&&PROP)for(const [cx,cy] of ruins)for(let k=0;k<2;k++){const x=cx+RI(-7,7),y=cy+RI(-7,7);if(x>1&&y>1&&x<MW-2&&y<MH-2&&!solid[y*MW+x]&&tile[y*MW+x]!==WATER){solid[y*MW+x]=1;treeSpr('tree_dead',x+.5,y+.5,R(3.6,4.4),'#b8c0cc');caster(new THREE.CylinderGeometry(.2,.3,3,5),x+.5,1.5,y+.5);}}
   // 岩石、石柱、残墙、营地：有像素素材就用贴片，原几何体只投影子
@@ -381,7 +383,7 @@ function buildWorld(){
   const ringM=new THREE.Mesh(new THREE.RingGeometry(1.5,1.8,24),new THREE.MeshBasicMaterial({color:'#80d8ff',transparent:true,opacity:.8,side:THREE.DoubleSide}));ringM.rotation.x=-Math.PI/2;ringM.position.set(EX.x,.04,EX.z);EX.beam=beam;PORTAL=null;if(PROP){PORTAL=new THREE.Mesh(new THREE.PlaneGeometry(4,4),new THREE.MeshBasicMaterial({map:PROP.portal[0].t,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));PORTAL.rotation.x=-Math.PI/2;PORTAL.position.set(EX.x,.05,EX.z);world.add(PORTAL);}else world.add(ringM);
   if(MODE==='camp'){beam.visible=false;EX.x=EX.z=-99;if(PORTAL)PORTAL.position.set(CAMP_PORTAL[0],.05,CAMP_PORTAL[1]);buildStations(SP2);}
   for(let i=0;i<MW;i++){solid[i]=solid[(MH-1)*MW+i]=solid[i*MW]=solid[i*MW+MW-1]=1;}
-  if(typeof spawnAltars==='function')spawnAltars();
+  if(!(PM&&PMF&&MODE==='wild')&&typeof spawnAltars==='function')spawnAltars();
 }
 /* ============ 营地：精灵法师塔下的营地（36×36，安全区） ============ */
 const STN=[],CAMP_PORTAL=[18.5,26.5];
