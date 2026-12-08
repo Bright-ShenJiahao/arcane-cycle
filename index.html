@@ -101,7 +101,7 @@ const TOUCH=matchMedia('(pointer: coarse)').matches;if(TOUCH)document.body.class
 let PXS=2;let camK=1;
 const cv=$('c'),renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(1);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
-const STY=!/[?&]old/.test(location.search);const PM=true;let EDGE=STY;
+const STY=!/[?&]old/.test(location.search);const PM=true;let PMF=null,PMIMG=null;let EDGE=STY;
 // 分阶光照：4 阶渐变图
 const GRAD=(()=>{const d=new Uint8Array([60,120,190,255]);const t=new THREE.DataTexture(d,4,1,THREE.RedFormat);t.magFilter=t.minFilter=THREE.NearestFilter;t.needsUpdate=true;return t;})();
 const LAM=o=>STY?new THREE.MeshToonMaterial({...o,gradientMap:GRAD}):new THREE.MeshLambertMaterial(o);
@@ -218,6 +218,7 @@ async function loadArt(){
   const [gf,ga]=await Promise.all([getJSON('art/goblin/frames.json'),getJSON('art/goblin/_atlas/atlas.json')]);
   for(const k of ['goblin','gob_kid','gob_blade','gob_boar','gob_king','gob_thief','gob_merchant','gob_horn','gob_archer','gob_thrower','gob_mage','gob_wolf','gob_shield','gob_ghost','gob_chief','gob_paladin','skeleton','wolf_free']){const im=await loadImg(`art/goblin/_atlas/${k}.png`);GOB[k]={};
     for(const n of Object.keys(ga[k])){const [x,y,w,h]=ga[k][n],[ax,ay]=gf[k][n];GOB[k][n]={t:crop(im,x,y,w,h),w,h,ax,ay};}}
+  if(PM){PMF=await getJSON('art/frlg/forest.json');PMIMG=await loadImg('art/frlg/forest.png');if(!PMIMG)PMF=null;}
   if(PM){const ej=await getJSON('art/pokemon/enemies.json');if(ej){const PMAP={goblin:10,gob_kid:1,gob_thief:1,gob_merchant:10,gob_blade:4,gob_wolf:4,gob_boar:7,gob_shield:7,gob_horn:2,gob_mage:2,gob_archer:5,wolf_free:5,skeleton:5,gob_thrower:8,gob_ghost:8,gob_chief:3,gob_paladin:9,gob_king:6},BIG={gob_chief:1.5,gob_paladin:1.5,gob_king:1.7},PI={};
     for(const d of Object.keys(ej))PI[d]=await loadImg(`art/pokemon/e${d}.png`);
     for(const k in PMAP){const d=PMAP[k],im=PI[d];if(!im)continue;const u=U*1.3*(BIG[k]||1);GOB[k]={};for(const n of Object.keys(ej[d])){const [x,y,w,h,ax,ay]=ej[d][n];GOB[k][n]={t:crop(im,x,y,w,h),w,h,ax,ay,u};}}}}
@@ -263,7 +264,17 @@ function newSite(kind,x,z,rot=RI(0,3)){const r={small:5,large:8,lumber:6,mine:6,
  if(kind==='ruin'){ruins.push([site.x-.5,site.z-.5]);for(const x of [-6,-3,3,6]){if(Math.random()<.8)siteEntry(site,PICK(['rwall_h','rwall_h2','rwall_h_low']),x,-6,1.5,2,1);if(Math.random()<.5)siteEntry(site,'rwall_h_low',x,6,1,0,0);}for(const z of [-4,-1,3])for(const x of [-6,6])if(Math.random()<.7)siteEntry(site,PICK(['rwall_v','rwall_v_low']),x,z,2,1,1);siteEntry(site,'rwall_corner',-6,-6,2);}
  else{site.campId=camps.length;camps.push([site.x-.5,site.z-.5]);if(['small','large'].includes(kind))fires.push(mapPos(site,0,kind==='small'?1:2));}
  return site;}
-function planWild(set,trees,rocks){MAP.sites=[];MAP.regions=[];MAP.walls=[];MAP.decor=[];MAP.roads=[];MAP.exits=[];MAP.fort=null;MAP.bounds=null;MAP.showBounds=false;MAP.ruinNight=false;MAP.reserved=new Uint8Array(MW*MH);MAP.zone=new Uint8Array(MW*MH);MAP.roadMask=new Uint8Array(MW*MH);
+function planFRLG(set,trees,rocks){
+ MAP.sites=[];MAP.regions=[{x:MW/2,z:MH/2,type:'grass'}];MAP.walls=[];MAP.decor=[];MAP.roads=[];MAP.exits=[];MAP.fort=null;MAP.bounds=null;MAP.showBounds=false;MAP.ruinNight=false;MAP.reserved=new Uint8Array(MW*MH);MAP.zone=new Uint8Array(MW*MH);MAP.roadMask=new Uint8Array(MW*MH);
+ for(let y=0;y<MH;y++)for(let x=0;x<MW;x++){set(x,y,GRASS);solid[y*MW+x]=PMF.col[(y>>1)*PMF.w+(x>>1)]==='1'?1:0;}
+ MAP.hard=solid.slice();
+ const near=(bx,bz)=>{let best=null,bd=1e9;for(let y=2;y<MH-2;y++)for(let x=2;x<MW-2;x++){if(solid[y*MW+x])continue;const d=(x-bx)**2+(y-bz)**2;if(d<bd){bd=d;best=[x+.5,y+.5];}}return best;};
+ MAP.spawn=near(59,118);
+ MAP.exits=[near(11,24),near(92,16),near(14,112)];
+ for(const p of [MAP.spawn,...MAP.exits])for(const n of mapCells(...p,3,3))MAP.reserved[n]=1;
+ [EX.x,EX.z]=MAP.exits[0];}
+function planWild(set,trees,rocks){
+ if(PM&&PMF)return planFRLG(set,trees,rocks);MAP.sites=[];MAP.regions=[];MAP.walls=[];MAP.decor=[];MAP.roads=[];MAP.exits=[];MAP.fort=null;MAP.bounds=null;MAP.showBounds=false;MAP.ruinNight=false;MAP.reserved=new Uint8Array(MW*MH);MAP.zone=new Uint8Array(MW*MH);MAP.roadMask=new Uint8Array(MW*MH);
  const seeds=shuffleArr(Array.from({length:16},(_,i)=>[i%4,(i/4)|0])).slice(0,RI(12,16));seeds.forEach(([x,z],i)=>MAP.regions.push({x:(x+.5)*MW/4+R(-9,9),z:(z+.5)*MH/4+R(-9,9),type:PM?['grass','grass','forest','grass'][i%4]:['forest','grass','rock','ruin'][i%4]}));
  for(let z=0;z<MH;z++)for(let x=0;x<MW;x++){const X=x+Math.sin(z*.11)*5,Z=z+Math.sin(x*.13)*5;let best=Infinity,id=0;MAP.regions.forEach((r,i)=>{const d=(X-r.x)**2+(Z-r.z)**2;if(d<best){best=d;id=i;}});MAP.zone[z*MW+x]=id;const type=MAP.regions[id].type;set(x,z,type==='forest'?MOSS:type==='rock'?ROCKY:type==='ruin'&&Math.random()<.55?ROCKY:GRASS);}
  if(!PM)newSite('fort',MW/2,MH/2,RI(0,3));
@@ -311,6 +322,7 @@ function buildWorld(){
   // 地面贴图
   const TN=['grass','dirt',null,'gravel','moss'];WMASK=new Uint8Array(MW*GT*MH*GT);
   groundTex=tex(MW*GT,MH*GT,(g,W,H)=>{
+    if(PM&&PMF&&PMIMG&&MODE==='wild'){g.imageSmoothingEnabled=false;g.drawImage(PMIMG,0,0,W,H);return;}
     if(!TXD.grass){for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)fr(g,x*GT,y*GT,GT,GT,['#4a6234','#6a5440','#2e5a7a','#7a766a','#2e4a2a'][tile[y*MW+x]]);return;}
     const id=g.createImageData(W,H),o=id.data,hs=(x,y)=>{const v=Math.sin(x*12.9898+y*78.233)*43758.5453;return v-Math.floor(v);};
     for(let py=0;py<H;py++)for(let px=0;px<W;px++){
@@ -1051,7 +1063,7 @@ $('hint').onclick=()=>{if(interactRun())return;const st=nearStation();if(st&&run
 let DIED=0;
 function loopSplash(t){const f=$('loopFx');$('loopTxt').innerHTML=t;f.style.opacity=1;setTimeout(()=>f.style.opacity=0,1800);}
 function enterCamp(){if(DIED){DIED=0;loopSplash(`第 ${META.loop} 次轮回<br><small style="font-size:16px;color:#8090a0">你在塔下醒来</small>`);}MODE='camp';MW=MH=CAMP_N;AUDIO.stopLoops();AUDIO.playBgm('camp');$('ov').classList.add('hide');$('camp').classList.add('hide');STNOPEN=null;reset();P.x=18.5;P.z=22.5;unstick(P);drawBar(1);running=true;say(`第 ${META.loop||1} 次轮回 · 走到建筑前按 F`);}
-$('depart').onclick=()=>{if(!HERO)return;if(!departure)planDeparture();const ld=BAG_SYS.commitDepart();S.tod0=departure.tod0;S.weather=departure.weather;MODE='wild';MW=MH=WILD_N;$('camp').classList.add('hide');STNOPEN=null;reset();BAG_SYS.applyLoadout(ld);drawBar(1);running=true;AUDIO.playBgm('wild');say('搜宝箱，找蓝色光柱撤离！');};
+$('depart').onclick=()=>{if(!HERO)return;if(!departure)planDeparture();const ld=BAG_SYS.commitDepart();S.tod0=departure.tod0;S.weather=departure.weather;MODE='wild';MW=PMF?PMF.w*2:WILD_N;MH=PMF?PMF.h*2:WILD_N;$('camp').classList.add('hide');STNOPEN=null;reset();BAG_SYS.applyLoadout(ld);drawBar(1);running=true;AUDIO.playBgm('wild');say('搜宝箱，找蓝色光柱撤离！');};
 function reset(){
   AUDIO.stopLoops();clearSpellObstacles();clearArcane();resetCampDetails();
   for(const z of Z)dropActor(z.a);for(const b of B)scene.remove(b.s,...b.tr);for(const f of FX)scene.remove(f.s);for(const d of DROPS)scene.remove(d.s);
