@@ -101,7 +101,7 @@ const TOUCH=matchMedia('(pointer: coarse)').matches;if(TOUCH)document.body.class
 let PXS=2;let camK=1;
 const cv=$('c'),renderer=new THREE.WebGLRenderer({canvas:cv,antialias:false,powerPreference:'high-performance'});
 renderer.setPixelRatio(1);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.BasicShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;
-const STY=!/[?&]old/.test(location.search);let EDGE=STY;
+const STY=!/[?&]old/.test(location.search);const PM=true;let EDGE=STY;
 // 分阶光照：4 阶渐变图
 const GRAD=(()=>{const d=new Uint8Array([60,120,190,255]);const t=new THREE.DataTexture(d,4,1,THREE.RedFormat);t.magFilter=t.minFilter=THREE.NearestFilter;t.needsUpdate=true;return t;})();
 const LAM=o=>STY?new THREE.MeshToonMaterial({...o,gradientMap:GRAD}):new THREE.MeshLambertMaterial(o);
@@ -201,7 +201,7 @@ function stoneTex(){return tex(16,16,(g)=>{fr(g,0,0,16,16,'#6a6e66');for(const [
 function woodTex(){return tex(16,16,(g)=>{fr(g,0,0,16,16,'#6a4628');for(let x=0;x<16;x+=4){fr(g,x,0,1,16,'#4a2e18');fr(g,x+2,RI(0,12),1,3,'#7a5634');}},true);}
 function hideTex(){return tex(16,16,(g)=>{fr(g,0,0,16,16,'#8a6a48');for(let i=0;i<10;i++)fr(g,RI(0,14),RI(0,14),2,1,PICK(['#7a5a3a','#9a7a56']));fr(g,0,7,16,1,'#5a3e24');fr(g,7,0,1,16,'#5a3e24');},true);}
 
-/* ============ 素材：主角（法杖）、哥布林、法球特效 ============ */
+/* ============ 素材：主角（法杖）、宝可梦、法球特效 ============ */
 const loadImg=src=>new Promise(r=>{const i=new Image();i.crossOrigin='anonymous';i.onload=()=>{try{ldTick();}catch(e){}r(i);};i.onerror=()=>r(null);i.src=src;});
 const getJSON=src=>fetch(src).then(r=>r.json()).catch(()=>null);
 function crop(img,x,y,w,h){const t=tex(w,h,g=>g.drawImage(img,x,y,w,h,0,0,w,h));return t;}
@@ -218,6 +218,9 @@ async function loadArt(){
   const [gf,ga]=await Promise.all([getJSON('art/goblin/frames.json'),getJSON('art/goblin/_atlas/atlas.json')]);
   for(const k of ['goblin','gob_kid','gob_blade','gob_boar','gob_king','gob_thief','gob_merchant','gob_horn','gob_archer','gob_thrower','gob_mage','gob_wolf','gob_shield','gob_ghost','gob_chief','gob_paladin','skeleton','wolf_free']){const im=await loadImg(`art/goblin/_atlas/${k}.png`);GOB[k]={};
     for(const n of Object.keys(ga[k])){const [x,y,w,h]=ga[k][n],[ax,ay]=gf[k][n];GOB[k][n]={t:crop(im,x,y,w,h),w,h,ax,ay};}}
+  if(PM){const ej=await getJSON('art/pokemon/enemies.json');if(ej){const PMAP={goblin:10,gob_kid:1,gob_thief:1,gob_merchant:10,gob_blade:4,gob_wolf:4,gob_boar:7,gob_shield:7,gob_horn:2,gob_mage:2,gob_archer:5,wolf_free:5,skeleton:5,gob_thrower:8,gob_ghost:8,gob_chief:3,gob_paladin:9,gob_king:6},BIG={gob_chief:1.5,gob_paladin:1.5,gob_king:1.7},PI={};
+    for(const d of Object.keys(ej))PI[d]=await loadImg(`art/pokemon/e${d}.png`);
+    for(const k in PMAP){const d=PMAP[k],im=PI[d];if(!im)continue;const u=U*1.3*(BIG[k]||1);GOB[k]={};for(const n of Object.keys(ej[d])){const [x,y,w,h,ax,ay]=ej[d][n];GOB[k][n]={t:crop(im,x,y,w,h),w,h,ax,ay,u};}}}}
   if(SG){const [si,sj]=await Promise.all([loadImg('art/sanguo/soldiers.png'),getJSON('art/sanguo/soldiers.json')]);if(si&&sj){const SD={};for(const k in sj){SD[k]={};const u=1.65/sj[k].idle0[3];for(const n in sj[k]){const [x,y,w,h,ax,ay]=sj[k][n];SD[k][n]={t:crop(si,x,y,w,h),w,h,ax,ay,u};}}
    const MAPK={gob_archer:'wei_archer',gob_thrower:'wei_archer',gob_mage:'wei_archer',gob_horn:'wei_archer',gob_blade:'wei_spear',gob_kid:'wei_spear',gob_wolf:'wei_spear',wolf_free:'wei_spear',gob_boar:'rattan',gob_shield:'rattan',gob_chief:'rattan',gob_paladin:'rattan',gob_king:'rattan',skeleton:'rattan',gob_ghost:'wei_spear'};for(const k in GOB)GOB[k]=SD[MAPK[k]||'wei_sword'];}}
   const hd=await getJSON('art/goblin_hd/frames.json');if(hd?.gob_king){const A={};await Promise.all(Object.keys(hd.gob_king).filter(n=>!n.startsWith('_')).map(async n=>{const im=await loadImg('art/goblin_hd/gob_king/'+n+'.png');if(!im)return;const [ax,ay]=hd.gob_king[n],t=new THREE.Texture(im);t.magFilter=t.minFilter=THREE.NearestFilter;t.generateMipmaps=false;t.colorSpace=THREE.SRGBColorSpace;t.needsUpdate=true;A[n]={t,w:im.width,h:im.height,ax,ay,u:4.8/hd.gob_king.idle0[1]};}));if(A.idle0)GOB.gob_king=A;}
@@ -261,12 +264,12 @@ function newSite(kind,x,z,rot=RI(0,3)){const r={small:5,large:8,lumber:6,mine:6,
  else{site.campId=camps.length;camps.push([site.x-.5,site.z-.5]);if(['small','large'].includes(kind))fires.push(mapPos(site,0,kind==='small'?1:2));}
  return site;}
 function planWild(set,trees,rocks){MAP.sites=[];MAP.regions=[];MAP.walls=[];MAP.decor=[];MAP.roads=[];MAP.exits=[];MAP.fort=null;MAP.bounds=null;MAP.showBounds=false;MAP.ruinNight=false;MAP.reserved=new Uint8Array(MW*MH);MAP.zone=new Uint8Array(MW*MH);MAP.roadMask=new Uint8Array(MW*MH);
- const seeds=shuffleArr(Array.from({length:16},(_,i)=>[i%4,(i/4)|0])).slice(0,RI(12,16));seeds.forEach(([x,z],i)=>MAP.regions.push({x:(x+.5)*MW/4+R(-9,9),z:(z+.5)*MH/4+R(-9,9),type:['forest','grass','rock','ruin'][i%4]}));
+ const seeds=shuffleArr(Array.from({length:16},(_,i)=>[i%4,(i/4)|0])).slice(0,RI(12,16));seeds.forEach(([x,z],i)=>MAP.regions.push({x:(x+.5)*MW/4+R(-9,9),z:(z+.5)*MH/4+R(-9,9),type:PM?['grass','grass','forest','grass'][i%4]:['forest','grass','rock','ruin'][i%4]}));
  for(let z=0;z<MH;z++)for(let x=0;x<MW;x++){const X=x+Math.sin(z*.11)*5,Z=z+Math.sin(x*.13)*5;let best=Infinity,id=0;MAP.regions.forEach((r,i)=>{const d=(X-r.x)**2+(Z-r.z)**2;if(d<best){best=d;id=i;}});MAP.zone[z*MW+x]=id;const type=MAP.regions[id].type;set(x,z,type==='forest'?MOSS:type==='rock'?ROCKY:type==='ruin'&&Math.random()<.55?ROCKY:GRASS);}
- newSite('fort',MW/2,MH/2,RI(0,3));
+ if(!PM)newSite('fort',MW/2,MH/2,RI(0,3));
  const place=(kind,min,max,count)=>{const rad={small:5,large:8,lumber:6,mine:6,ruin:8}[kind];for(let j=0;j<count;j++){let p=null;for(let k=0;k<2500;k++){const a=R(0,Math.PI*2),r=R(min,max)*MW/2,x=MW/2+Math.cos(a)*r,z=MH/2+Math.sin(a)*r;if(x<rad+4||z<rad+4||x>MW-rad-5||z>MH-rad-5||MAP.sites.some(s=>Math.hypot(s.x-x,s.z-z)<s.r+rad+3))continue;p=[x,z];break;}if(p)newSite(kind,...p);}};
- for(let id=0;id<MAP.regions.length;id++)if(MAP.regions[id].type==='ruin'){const r=MAP.regions[id],want=RI(1,2);for(let j=0;j<want;j++){let p=null;for(let t=0;t<1800;t++){const x=RI(11,MW-12),z=RI(11,MH-12);if(MAP.zone[z*MW+x]!==id||MAP.sites.some(s=>Math.hypot(s.x-x,s.z-z)<s.r+10))continue;p=[x,z];break;}if(p)newSite('ruin',...p);}}
- place('large',.38,.64,RI(3,4));place('lumber',.36,.68,RI(1,2));place('mine',.36,.68,RI(1,2));place('small',.72,.96,RI(6,8));
+ for(let id=0;id<MAP.regions.length;id++)if(!PM&&MAP.regions[id].type==='ruin'){const r=MAP.regions[id],want=RI(1,2);for(let j=0;j<want;j++){let p=null;for(let t=0;t<1800;t++){const x=RI(11,MW-12),z=RI(11,MH-12);if(MAP.zone[z*MW+x]!==id||MAP.sites.some(s=>Math.hypot(s.x-x,s.z-z)<s.r+10))continue;p=[x,z];break;}if(p)newSite('ruin',...p);}}
+ if(!PM){place('large',.38,.64,RI(3,4));place('lumber',.36,.68,RI(1,2));place('mine',.36,.68,RI(1,2));place('small',.72,.96,RI(6,8));}
  const side=RI(0,3),along=RI(15,MW-16);MAP.spawn=side===0?[4.5,along+.5]:side===1?[MW-4.5,along+.5]:side===2?[along+.5,4.5]:[along+.5,MH-4.5];for(let i=0;i<120&&MAP.sites.some(s=>Math.hypot(s.x-MAP.spawn[0],s.z-MAP.spawn[1])<s.r+4);i++){const v=RI(10,MW-11)+.5;MAP.spawn=side===0?[4.5,v]:side===1?[MW-4.5,v]:side===2?[v,4.5]:[v,MH-4.5];}const corners=shuffleArr([[8.5,8.5],[MW-9.5,8.5],[8.5,MH-9.5],[MW-9.5,MH-9.5]]);MAP.exits=corners.slice(0,3).map(p=>{for(let i=0;i<150;i++){const x=p[0]<MW/2?R(5,20):R(MW-20,MW-5),z=p[1]<MH/2?R(5,20):R(MH-20,MH-5);if(!MAP.sites.some(s=>Math.hypot(s.x-x,s.z-z)<s.r+4))return [Math.floor(x)+.5,Math.floor(z)+.5];}return p;});
  for(const p of [MAP.spawn,...MAP.exits])for(const n of mapCells(...p,7,7))MAP.reserved[n]=1;
  // 池塘避开模板；道路寻路也把水当作硬障碍。
@@ -465,7 +468,7 @@ let fireSprites=[];
 function makeFires(){for(const s of fireSprites)scene.remove(s);fireSprites=fires.map(([x,z])=>{if(PROP){const s=new THREE.Object3D();s.position.set(x,0,z);scene.add(s);s.userData.fs=null;if(STY){const h=new THREE.Sprite(new THREE.SpriteMaterial({map:HALO,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,color:'#ff8030',opacity:.55}));h.scale.set(5,5,1);h.position.set(0,.9,0);s.add(h);}return s;}const fs=[0,1,2].map(i=>tex(12,16,(g)=>{const hh=8+i;for(let y=0;y<hh;y++){const w=Math.max(1,(hh-y)/hh*6+R(-1,1));fr(g,6-w/2,14-y,w,1,y<3?'#ff6020':y<6?'#ffa030':'#ffe080');}}));const s=new THREE.Sprite(new THREE.SpriteMaterial({map:fs[0],transparent:true}));s.center.set(.5,0);s.scale.set(.9,1.2,1);s.position.set(x,.05,z);s.userData.fs=fs;scene.add(s);if(STY){const h=new THREE.Sprite(new THREE.SpriteMaterial({map:HALO,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,color:'#ff8030',opacity:.55}));h.scale.set(5,5,1);h.position.set(x,.8,z);s.add(h);h.position.set(0,.6,0);h.scale.set(5/.9,5/1.2,1);}return s;});}
 const HALO=(()=>{const c=document.createElement('canvas');c.width=c.height=32;const g=c.getContext('2d');const gr=g.createRadialGradient(16,16,0,16,16,16);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.35,'rgba(255,255,255,.35)');gr.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=gr;g.fillRect(0,0,32,32);const t=new THREE.CanvasTexture(c);return t;})();
 
-/* ============ 敌人：四种哥布林 ============ */
+/* ============ 敌人：四种宝可梦 ============ */
 const ZT={goblin:{hp:24,sp:1.9,r:.32,dmg:10,k:1},gob_kid:{hp:12,sp:3.6,r:.26,dmg:6,k:.9},gob_blade:{hp:55,sp:2.1,r:.34,dmg:14,k:1.05},gob_boar:{hp:180,sp:1.6,r:.6,dmg:24,k:1.15}};for(const [k,hp,sp,r,dmg,scale] of [['gob_king',2600,1.65,.95,32,1],['gob_thief',120,3.6,.3,0,1],['gob_merchant',1,0,.35,0,1],['gob_horn',45,2.8,.32,8,1],['gob_archer',28,2,.3,9,1],['gob_thrower',40,1.8,.34,12,.9],['gob_mage',45,1.6,.35,13,.85],['gob_wolf',65,3.4,.4,15,.85],['gob_shield',85,1.6,.4,14,.95],['gob_ghost',35,2.2,.33,10,.85],['gob_chief',220,1.6,.5,18,.8],['gob_paladin',320,1.5,.55,22,.5],['skeleton',35,2,.3,10,.7],['wolf_free',32,3.8,.35,10,.8]])ZT[k]={hp,sp,r,dmg,k:scale};ZT.dummy={hp:5000,sp:0,r:.4,dmg:0,k:1};
 
 /* ============ 状态 ============ */
@@ -540,7 +543,7 @@ const SFX={
     boom_water:{throttle:50,layers:[{p:[.45,0,420,.005,.03,.12,0,1.1,12,-14,0,0,0,.5,0,.05,0,.65,.03]}]},
     boom_thunder:{throttle:55,layers:[{p:[.48,0,1150,.003,.03,.12,2,1.6,-18,0,0,0,0,.9,0,.35,.03,.65,.03]}]},
     boom_earth:{throttle:55,layers:[{p:[.56,0,115,.005,.05,.16,2,1.5,-7,0,0,0,0,.6,0,.15,0,.75,.04]}]},
-    // 哥布林与主角
+    // 宝可梦与主角
     gob_die:{throttle:50,layers:[{p:[.44,0,520,.005,.04,.16,2,1.4,-16,-6,-90,.05,0,.12,18,.1,0,.7,.04]}]},
     boar_die:{throttle:80,layers:[{p:[.66,0,180,.01,.09,.26,2,1.6,-7,-2,-45,.09,0,.35,10,.15,0,.75,.08]}]},
     rin_hurt:{throttle:120,layers:[
@@ -1464,8 +1467,8 @@ function update(dt){
   if(typeof tickAltars==='function')tickAltars(dt);
 }
 function result(h,t){const ov=$('ov');ov.classList.remove('hide');ov.querySelector('h1').textContent=h;ov.querySelector('p').innerHTML=t;ov.querySelector('button').textContent='回营地';}
-function over(){running=false;P.hp=0;AUDIO.stopLoops();AUDIO.sfx('rin_die');AUDIO.playBgm('defeat');const bm=BAG_SYS.onOver();META.loop=(META.loop||1)+1;saveMeta();DIED=1;setTimeout(()=>result('你倒下了',`背包里的 ${P.bag} 水晶全部遗失……${bm}<br>击倒 ${P.kills} 只哥布林　最高连杀 ${S.bestCombo||0}`),900);}
-function extract(){finishBounties();running=false;AUDIO.stopLoops();AUDIO.sfx('extract_ok');AUDIO.playBgm('victory');const bm=BAG_SYS.onExtract();META.gem+=P.bag;saveMeta();result(`${NAME()} 撤离成功！`,`带回 ${P.bag} 水晶（其中赏金 ${S.bountyReward||0}，仓库共 ${META.gem}）${bm}<br>用时 ${S.t/60|0}:${(S.t%60|0).toString().padStart(2,'0')}　击倒 ${P.kills} 只哥布林　最高连杀 ${S.bestCombo||0}`);}
+function over(){running=false;P.hp=0;AUDIO.stopLoops();AUDIO.sfx('rin_die');AUDIO.playBgm('defeat');const bm=BAG_SYS.onOver();META.loop=(META.loop||1)+1;saveMeta();DIED=1;setTimeout(()=>result('你倒下了',`背包里的 ${P.bag} 水晶全部遗失……${bm}<br>击倒 ${P.kills} 只宝可梦　最高连杀 ${S.bestCombo||0}`),900);}
+function extract(){finishBounties();running=false;AUDIO.stopLoops();AUDIO.sfx('extract_ok');AUDIO.playBgm('victory');const bm=BAG_SYS.onExtract();META.gem+=P.bag;saveMeta();result(`${NAME()} 撤离成功！`,`带回 ${P.bag} 水晶（其中赏金 ${S.bountyReward||0}，仓库共 ${META.gem}）${bm}<br>用时 ${S.t/60|0}:${(S.t%60|0).toString().padStart(2,'0')}　击倒 ${P.kills} 只宝可梦　最高连杀 ${S.bestCombo||0}`);}
 
 // 遮挡：主角走到高物体后面时，物体变半透明，同时显示主角的淡蓝剪影
 let GHOST=null;
@@ -1486,7 +1489,7 @@ function draw(dt){
   else if(P.hurtT>0)f=HERO.hurt[0];else if(P.castT>0)f=HERO.point[P.castT>.11?0:1]||HERO.point[0];
   else if(Math.hypot(mvx,mvz)>.1)f=HERO.run[(P.walk*1.1|0)%HERO.run.length];else f=HERO.idle[(P.anT*3|0)%HERO.idle.length];flip=P.dt>0?P.dvx<0:face;}
   setFrame(P.a,f,flip);P.a.s.position.set(P.x,0,P.z);P.a.sh.position.set(P.x,.02,P.z);P.a.s.material.opacity=P.inv>0&&P.dt<=0&&P.hp>0&&(S.t*20|0)%2?.35:1;
-  // 哥布林
+  // 宝可梦
   for(const z of Z){const G=GOB[z.k];let n;if(z.hp<=0)n=z.dieT<.25?'fall':'down';else if(z.hit>0)n='hurt';else if(z.atkT>0)n=z.atkT>.18?'windup':'strike';else{const wn=Object.keys(G).filter(k=>/^walk\d$/.test(k)).length;n='walk'+((z.ph|0)%wn);}
     if(z.hp>0&&z.st==='idle'&&z.hit<=0){if(z.role==='work')n=(z.ph%3)<1.5?'windup':'strike';else if(['rest','guard'].includes(z.role))n='idle'+((S.t*.8|0)%2);}if(z.dummy&&z.hit<=0&&z.bT>0)n='bounce';setFrame(z.a,G[z.bossAnim||n]||G.idle0,z.dummy?false:z.st==='idle'&&z.role==='work'?P.x>z.x:z.st==='idle'&&z.role==='guard'?Math.sin(S.t*.4+z.facePh)<0:P.x<z.x);let fy=z.jumpH||0;if(z.fly){const f=z.fly;if(f.h>0||f.vh>0){f.vh-=20*dt;f.h=Math.max(0,f.h+f.vh*dt);z.x+=f.vx*dt;z.z+=f.vz*dt;f.vx*=.97;f.vz*=.97;f.rot+=f.vr*dt;if(f.h===0){f.vh=Math.abs(f.vh)>3?-f.vh*.35:0;f.vr*=.4;}}fy=f.h;z.a.s.material.rotation=f.rot;}if(z.jit>0)z.jit-=dt;z.a.s.position.set(z.x+(z.jit>0?R(-.06,.06):0),fy,z.z);z.a.sh.position.set(z.x,.02,z.z);z.a.sh.visible=!z.tower&&!(z.burrow>0);if(z.flash>0){z.flash-=dt;z.a.s.material.color.setRGB(5,5,5);}else z.a.s.material.color.set(z.hit>0?'#ff9090':z.frzT>0?'#90c8ff':z.slowT>0?'#c8e4ff':'#ffffff');z.a.s.material.opacity=z.burrow>0?0:z.hp<=0?Math.max(0,1-(z.dieT-1.5)/.7):1;}
   drawMapRoles();
@@ -1531,14 +1534,14 @@ function initRun(){clearRun();RUN.fog=new Uint8Array(MW*MH);RUN.stats={elite:0,b
 function setChestTier(c,tier){c.tier=tier;c.big=tier!=='wood';if(!c.spr)return;const a=RUN_ART[tier],fr=(PROP[a.prop]||PROP[a.fallback])[0];c.k=a.h;c.spr.material.map=fr.t;c.spr.material.color.set(a.color);c.spr.scale.set(a.h*fr.w/fr.h,a.h,1);if(tier==='gold'||tier==='forbidden'){const light=new THREE.PointLight(a.color,4,8,2);light.position.set(c.x,1.3,c.z);world.add(light);c.glow=light;}}
 function addRunChest(x,z,tier){const a=RUN_ART[tier],c={x,z,tier,big:tier!=='wood',spr:runProp(tier,x,z),k:a.h,p:0,open:false};CH.push(c);if(tier==='gold'||tier==='forbidden'){c.glow=new THREE.PointLight(a.color,4,9,2);c.glow.position.set(x,1.3,z);world.add(c.glow);}return c;}
 function openExit(e){if(e.open)return;e.open=true;e.beam.visible=true;if(e.portal)e.portal.visible=true;AUDIO.sfx('extract_start');say('新的撤离点已开启 · 查看小地图');}
-function startRage(source,seconds,local=null){const until=seconds===Infinity?Infinity:S.t+seconds,old=RUN.rages.find(r=>r.source===source);if(old){old.until=Math.max(old.until,until);return;}const r={source,until,local};if(local)r.members=new Set(Z.filter(z=>z.hp>0&&!z.npc&&Math.hypot(z.x-local.x,z.z-local.z)<=local.r));RUN.rages.push(r);S.rage=RUN.rages.some(e=>!e.local)?1:0;for(const z of Z)if(z.hp>0&&!z.npc&&(!local||r.members.has(z)))wakeOne(z);AUDIO.sfx('rage_alarm');AUDIO.sfx('wave_horn');say(local?'警钟响起！附近营地暴走 40 秒':'哥布林暴走！');}
+function startRage(source,seconds,local=null){const until=seconds===Infinity?Infinity:S.t+seconds,old=RUN.rages.find(r=>r.source===source);if(old){old.until=Math.max(old.until,until);return;}const r={source,until,local};if(local)r.members=new Set(Z.filter(z=>z.hp>0&&!z.npc&&Math.hypot(z.x-local.x,z.z-local.z)<=local.r));RUN.rages.push(r);S.rage=RUN.rages.some(e=>!e.local)?1:0;for(const z of Z)if(z.hp>0&&!z.npc&&(!local||r.members.has(z)))wakeOne(z);AUDIO.sfx('rage_alarm');AUDIO.sfx('wave_horn');say(local?'警钟响起！附近营地暴走 40 秒':'宝可梦暴走！');}
 function isRaging(z){return MODE==='wild'&&RUN.rages.some(r=>!r.local||r.members.has(z));}
 function edgeWave(count){const side=RI(0,3),v=R(4,MW-4),x=side===0?2.6:side===1?MW-2.6:v,z=side===2?2.6:side===3?MH-2.6:v;for(let i=0;i<count&&Z.filter(e=>e.hp>0).length<340;i++){const p=freeNear(x,z,2);if(p)mkGob(pickK(Math.min(1,S.t/600)),...p,{st:'chase'});}}
 function notePlayerHit(){if(!RUN.hurtCamps)return;for(let id=0;id<camps.length;id++)if(Z.some(z=>z.hp>0&&z.campId===id&&(z.st==='chase'||Math.hypot(z.x-P.x,z.z-P.z)<12)))RUN.hurtCamps.add(id);}
 function playerDamage(n){if(P.inv>0||P.hp<=0)return;notePlayerHit();P.hp-=n*(S.curseUntil>S.t?1.3:1)*(1+(P.g.dmgTaken||0));P.inv=.4;P.hurtT=.25;P.recall=null;AUDIO.sfx('rin_hurt');if(P.hp<=0)over();}
 function runKill(z){if(MODE!=='wild'||!RUN.stats)return;RUN.stats.kills++;if(z.elite||z.big||['gob_chief','gob_paladin'].includes(z.k))RUN.stats.elite++;if(z.campId!=null&&!RUN.cleared.has(z.campId)&&!Z.some(e=>e!==z&&e.campId===z.campId&&e.hp>0)){RUN.cleared.add(z.campId);if(!RUN.hurtCamps.has(z.campId))RUN.stats.clean++;say('营地已清空');}
  if(z.treasure)for(let i=0;i<8;i++)dropGem(z.x,z.z,12);
- if(z.boss){RUN.boss=null;removeWarning(z.action?.w);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GEMT,color:'#d9aaff',transparent:true}));sp.center.set(.5,0);sp.scale.set(.9,1.2,1);sp.position.set(z.x,.2,z.z);scene.add(sp);DROPS.push({x:z.x,z:z.z,t:600,s:sp,towerShard:true,h:.2,vh:0,vx:0,vz:0,age:0});say('哥布林王倒下！塔之碎片已掉落');RUN.marks.push({x:z.x,z:z.z,type:'shard'});}}
+ if(z.boss){RUN.boss=null;removeWarning(z.action?.w);const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:GEMT,color:'#d9aaff',transparent:true}));sp.center.set(.5,0);sp.scale.set(.9,1.2,1);sp.position.set(z.x,.2,z.z);scene.add(sp);DROPS.push({x:z.x,z:z.z,t:600,s:sp,towerShard:true,h:.2,vh:0,vx:0,vz:0,age:0});say('宝可梦王倒下！塔之碎片已掉落');RUN.marks.push({x:z.x,z:z.z,type:'shard'});}}
 function finishBounties(){if(MODE!=='wild'||!RUN.stats)return;let n=0;for(const b of RUN.bounties){const done=b.id==='early'?S.t<360:RUN.stats[b.id]>=b.max;if(done)n+=b.reward;}P.bag+=n;S.bountyReward=n;}
 function onRunChest(c){if(c.glow)c.glow.intensity=0;if(c.tier==='gold')RUN.stats.gold++;if(c.tier==='forbidden'){grantRunBlessing(rollReward(3));startRage('forbidden',60);}}
 function rollReward(rar){const al={type:'power',distFactor:1};return {...rollAltarCards(al)[RI(0,2)],rar};}
@@ -1556,10 +1559,10 @@ function warning(x,z,r,T,color='#ff4040',expire=true){const m=new THREE.Mesh(new
 function removeWarning(w){if(!w)return;scene.remove(w.m);w.m.geometry.dispose();w.m.material.dispose();RUN.warnings=RUN.warnings.filter(e=>e!==w);}
 function midEvent(){if(MODE!=='wild'||RUN.eventDone)return;RUN.eventDone=true;const kind=RI(0,3);AUDIO.sfx('wave_horn');
  if(kind===0){say('陨石雨！三处落点即将出现金箱');for(let i=0;i<3;i++){const [x,z]=farPoint(RUN.marks,15);RUN.marks.push({x,z,type:'meteor'});warning(x,z,2.6,2);later(2,()=>{fxSpr('fire_impact',x,.4,z,5,.5);if(Math.hypot(P.x-x,P.z-z)<2.6)playerDamage(35);addRunChest(x,z,'gold');const q=freeNear(x,z,3);if(q){const g=mkGob(PICK(['gob_chief','gob_paladin']),...q);g.elite=true;}});}}
- else if(kind===1){say('宝藏哥布林出现！15 秒内击败它');const q=freeNear(P.x+6,P.z,3)||freeNear(P.x,P.z,8);if(q){const g=mkGob('gob_thief',...q);g.treasure=true;g.escapeAt=S.t+15;g.coinT=0;RUN.marks.push({ref:g,type:'thief'});}}
+ else if(kind===1){say('宝藏宝可梦出现！15 秒内击败它');const q=freeNear(P.x+6,P.z,3)||freeNear(P.x,P.z,8);if(q){const g=mkGob('gob_thief',...q);g.treasure=true;g.escapeAt=S.t+15;g.coinT=0;RUN.marks.push({ref:g,type:'thief'});}}
  else if(kind===2){say('诅咒之月 · 120 秒：敌人更强，掉落翻倍');S.curseUntil=S.t+120;for(const z of Z)if(z.hp>0&&!z.npc){z.hp*=1.3;z.mhp*=1.3;z.cursed=true;}}
  else{say('流浪商人到来 · 停留 3 分钟');const [x,z]=farPoint([],15),g=mkGob('gob_merchant',x,z);g.npc=true;RUN.merchant={x,z,g,until:S.t+180};RUN.marks.push({x,z,type:'merchant'});}}
-function spawnBoss(){if(MODE!=='wild'||RUN.boss?.hp>0)return;RUN.bossDone=true;let q=null;for(let i=0;i<400;i++){const a=R(0,Math.PI*2),r=R(22,30),p=freeNear(MW/2+Math.cos(a)*r,MH/2+Math.sin(a)*r,3);if(p){q=p;break;}}q??=freeNear(MW/2+25,MH/2,6)||farPoint([],25);const g=mkGob('gob_king',...q,{st:'chase'});g.boss=true;g.elite=true;g.cd=2;g.move=0;g.attackIndex=0;RUN.boss=g;RUN.marks.push({ref:g,type:'boss'});say('哥布林王出现！小地图已标记');AUDIO.sfx('wave_horn');}
+function spawnBoss(){if(MODE!=='wild'||RUN.boss?.hp>0)return;RUN.bossDone=true;let q=null;for(let i=0;i<400;i++){const a=R(0,Math.PI*2),r=R(22,30),p=freeNear(MW/2+Math.cos(a)*r,MH/2+Math.sin(a)*r,3);if(p){q=p;break;}}q??=freeNear(MW/2+25,MH/2,6)||farPoint([],25);const g=mkGob('gob_king',...q,{st:'chase'});g.boss=true;g.elite=true;g.cd=2;g.move=0;g.attackIndex=0;RUN.boss=g;RUN.marks.push({ref:g,type:'boss'});say('宝可梦王出现！小地图已标记');AUDIO.sfx('wave_horn');}
 function bossTick(g,dt){g.ph+=dt*6;g.hit=Math.max(0,g.hit-dt);g.cd-=dt;const dx=P.x-g.x,dz=P.z-g.z,d=Math.hypot(dx,dz)||1,fast=g.hp<g.mhp*.5,rate=fast?.65:1;
  if(g.action){g.action.t+=dt;const a=g.action;if(a.kind==='jump'){const k=Math.min(1,a.t/a.wait);g.jumpH=Math.sin(k*Math.PI)*4;g.x=a.sx+(a.x-a.sx)*k;g.z=a.sz+(a.z-a.sz)*k;}if(a.t>=a.wait){g.jumpH=0;removeWarning(a.w);if(a.kind==='summon'){for(let i=0,n=RI(4,6);i<n;i++){const q=freeNear(g.x,g.z,3);if(q)mkGob('goblin',...q,{st:'chase'});}}else{fxSpr('arcane_burst',a.x,.2,a.z,a.r*2,.35,'#d0a070');treeDust(a.x,a.z);if(Math.hypot(P.x-a.x,P.z-a.z)<a.r+P.r)playerDamage(a.kind==='jump'?38:32);hitTrees(a.x,a.z,a.r,{stage:3,el:'earth',castId:'boss'+CASTID++});}g.bossAnim='strike';g.action=null;g.cd=(fast?1.4:2.3);}return;}
  g.bossAnim=null;if(g.cd<=0){const kind=['hammer','jump','summon'][g.attackIndex++%3];if(kind==='hammer'&&d>4){moveBody(g,dx/d*g.sp*dt,dz/d*g.sp*dt);return;}const jump=kind==='jump',x=jump?P.x:g.x,z=jump?P.z:g.z,r=jump?3.2:3;g.bossAnim='windup';g.action={kind,x,z,r,sx:g.x,sz:g.z,t:0,wait:kind==='hammer'?.6:kind==='jump'?1.15*rate:.9*rate,w:kind==='summon'?null:warning(x,z,r,2)};return;}
@@ -1580,7 +1583,7 @@ function tickRun(dt){if(!RUN.stats)return;tickRuinSpawns();for(const e of RUN.ex
 }
 function drawRunMap(){const on=MODE==='wild'&&!!RUN.fog;mapCanvas.style.display=on?'block':'none';mapCaption.style.display=on&&!mapLarge?'block':'none';$('bounties').style.display=on?'block':'none';$('runStatus').style.display=on?'block':'none';if(!on)return;const g=mapCanvas.getContext('2d'),n=mapCanvas.width,k=n/MW;g.fillStyle='#050509';g.fillRect(0,0,n,n);const cols=['#344733','#765240','#28516a','#777264','#294535'];for(let y=0;y<MH;y++)for(let x=0;x<MW;x++)if(RUN.fog[y*MW+x]){g.fillStyle=cols[tile[y*MW+x]];g.fillRect(x*k,y*k,Math.ceil(k),Math.ceil(k));}
  const mark=(x,z,c,r=2,always=false)=>{if(!always&&!RUN.fog[(z|0)*MW+(x|0)])return;g.fillStyle=c;g.fillRect(x*k-r,z*k-r,r*2,r*2);};for(const site of MAP.sites)mark(site.x,site.z,site.kind==='fort'?'#f06040':site.kind==='ruin'?'#a6b4ba':site.kind==='mine'?'#b5b9cb':site.kind==='lumber'?'#c5a56e':'#e3a46a');for(const a of (window.__w?.altars||[]))if(!a.used)mark(a.x,a.z,'#b38de8');for(const c of CH)if(!c.open)mark(c.x,c.z,c.tier==='gold'?'#ffdd50':c.tier==='forbidden'?'#d773ed':'#a99570');for(const e of RUN.exits)if(e.open)mark(e.x,e.z,'#65dbff',3,true);for(const b of RUN.bells)if(b.hits<3)mark(b.x,b.z,'#df9940');if(RUN.blood&&!RUN.blood.used)mark(RUN.blood.x,RUN.blood.z,'#ed456b');for(const m of RUN.marks){const q=m.ref||m;if(m.ref&&m.ref.hp<=0)continue;if(m.type==='merchant'&&S.t>=RUN.merchant?.until)continue;mark(q.x,q.z,m.type==='boss'?'#ff5555':m.type==='shard'?'#edb2ff':'#ffe17b',m.type==='boss'?4:3,true);}if(RUN.rages.length)for(const z of Z)if(z.hp>0&&!z.npc)mark(z.x,z.z,isRaging(z)?'#ff3838':'#b36f50',1);mark(P.x,P.z,'#fff4cc',3,true);
- $('bounties').innerHTML='赏金（撤离领取）<br>'+RUN.bounties.map(b=>{const v=b.id==='early'?(S.t<360?'进行中':'已超时'):Math.min(b.max,RUN.stats[b.id])+'/'+b.max;return b.n+' '+v+' · '+b.reward+'晶';}).join('<br>');const rage=RUN.rages.length?'哥布林暴走！ '+(RUN.rages.some(r=>r.until===Infinity)?'持续至撤离/死亡':Math.ceil(Math.max(...RUN.rages.map(r=>r.until-S.t)))+' 秒'):'';const boss=RUN.boss?.hp>0?'哥布林王 '+Math.ceil(RUN.boss.hp)+' / '+Math.ceil(RUN.boss.mhp):'';$('runStatus').textContent=[rage,RUN.blood?.active?'血月守卫 '+Math.ceil(RUN.blood.left)+' 秒':S.curseUntil>S.t?'诅咒之月 '+Math.ceil(S.curseUntil-S.t)+' 秒':'',boss].filter(Boolean).join(' · ');}
+ $('bounties').innerHTML='赏金（撤离领取）<br>'+RUN.bounties.map(b=>{const v=b.id==='early'?(S.t<360?'进行中':'已超时'):Math.min(b.max,RUN.stats[b.id])+'/'+b.max;return b.n+' '+v+' · '+b.reward+'晶';}).join('<br>');const rage=RUN.rages.length?'宝可梦暴走！ '+(RUN.rages.some(r=>r.until===Infinity)?'持续至撤离/死亡':Math.ceil(Math.max(...RUN.rages.map(r=>r.until-S.t)))+' 秒'):'';const boss=RUN.boss?.hp>0?'宝可梦王 '+Math.ceil(RUN.boss.hp)+' / '+Math.ceil(RUN.boss.mhp):'';$('runStatus').textContent=[rage,RUN.blood?.active?'血月守卫 '+Math.ceil(RUN.blood.left)+' 秒':S.curseUntil>S.t?'诅咒之月 '+Math.ceil(S.curseUntil-S.t)+' 秒':'',boss].filter(Boolean).join(' · ');}
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))return;if(e.code==='Escape'&&runPanel){closeRunPanel();e.stopImmediatePropagation();return;}if(e.code==='KeyM'&&!e.repeat&&MODE==='wild'){mapCanvas.click();e.preventDefault();}},true);
 /* ===== [十分钟节奏] 结束 ===== */
 
@@ -1634,7 +1637,7 @@ function introEnd(){META.name=($('nm').value||'').trim().slice(0,10);META.seen=1
 $('introGo').onclick=introStep;
 addEventListener('keydown',e=>{if($('intro').classList.contains('hide'))return;if(e.code==='Escape')introEnd();else if(e.code==='Enter'||(e.code==='Space'&&document.activeElement!==$('nm')))introStep();});
 $('go').onclick=()=>{if(!HERO)return;AUDIO.init();if(!META.seen){$('ov').classList.add('hide');$('intro').classList.remove('hide');introI=0;introStep();return;}enterCamp();};
-const TIPS=['提示：按住左键或右键蓄力，松手放出更强的形态，最多三段。','提示：打败祭坛周围的守卫，按 F 领取祝福。','提示：站进蓝色光柱 6 秒即可撤离，倒下会丢掉背包。','提示：安全箱里的东西倒下也能带走。','提示：施法的声音会引来附近的哥布林。','提示：潮湿的敌人挨雷，伤害翻倍。','提示：寒冷的敌人挨火，会被融化。','提示：天黑之后哥布林会狂暴，记得早点撤离。'];
+const TIPS=['提示：按住左键或右键蓄力，松手放出更强的形态，最多三段。','提示：打败祭坛周围的守卫，按 F 领取祝福。','提示：站进蓝色光柱 6 秒即可撤离，倒下会丢掉背包。','提示：安全箱里的东西倒下也能带走。','提示：施法的声音会引来附近的宝可梦。','提示：潮湿的敌人挨雷，伤害翻倍。','提示：寒冷的敌人挨火，会被融化。','提示：天黑之后宝可梦会狂暴，记得早点撤离。'];
 let tipI=Math.random()*TIPS.length|0;const tipT=setInterval(()=>{const t=$('tip');if(t&&!$('go').disabled){t.textContent=TIPS[tipI++%TIPS.length];}},3500);
 let LDN=0;const LDT=24;function ldTick(){LDN++;const i=$('ldbar')?.firstChild;if(i)i.style.width=Math.min(100,LDN/LDT*100)+'%';}
 $('go').textContent='载入中…';
@@ -2619,7 +2622,7 @@ function spawnAltars(){
       phase:R(0,6.28),mesh:null
     };
     buildAltarMesh(al);
-    // 守卫：试炼祭坛另有精英波次，其余祭坛周围驻守一群哥布林，打完才能领祝福
+    // 守卫：试炼祭坛另有精英波次，其余祭坛周围驻守一群宝可梦，打完才能领祝福
     al.ruinSite=MAP.sites.find(s=>s.kind==='ruin'&&Math.hypot(s.x-X,s.z-Z)<s.r);al.guards=[];if(type!=='trial'&&!al.ruinSite){const n=type==='curse'?RI(3,5):RI(6,9)+Math.round(distFactor*5);for(let i=0;i<n;i++){const p=freeNear(X,Z,4.5);if(p)al.guards.push(mkGob(pickK(distFactor),p[0],p[1],{hm:1+distFactor*.8}));}}
     ALTAR_LIST.push(al);
   };
