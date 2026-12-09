@@ -177,7 +177,7 @@ addEventListener('keydown',e=>{if(/INPUT|TEXTAREA/.test(e.target?.tagName))retur
 function zoomBy(d){if(is2D()){ZM2=Math.max(1,Math.min(3,ZM2+d));}else Z3=Math.max(.7,Math.min(2.2,+(Z3*(d>0?.85:1.18)).toFixed(3)));}
 addEventListener('wheel',e=>{if(MODE==='wild'&&running&&!PAUSE&&!/INPUT|TEXTAREA/.test(e.target?.tagName))zoomBy(e.deltaY<0?1:-1);},{passive:true});
 {const mk=(id,t,css,fn)=>{const b=document.createElement('button');b.id=id;b.textContent=t;b.style.cssText='position:fixed;z-index:60;padding:4px 8px;font:12px sans-serif;background:#1a1a2ecc;color:#ffe9a8;border:1px solid #8a6a2a;border-radius:4px;cursor:pointer;'+css;b.onclick=fn;document.body.appendChild(b);return b;};
-mk('b2d','','left:10px;top:58px',()=>switchView((VIEW+1)%4));mk('bzo','－','left:10px;top:90px;width:34px',()=>zoomBy(-1));mk('bzi','＋','left:50px;top:90px;width:34px',()=>zoomBy(1));}
+mk('b2d','','right:10px;bottom:56px',()=>switchView((VIEW+1)%4));mk('bzo','－','right:54px;bottom:90px;width:34px',()=>zoomBy(-1));mk('bzi','＋','right:10px;bottom:90px;width:34px',()=>zoomBy(1));}
 function fit(){PXS=Math.max(.6,Math.min(2,Math.min(innerWidth,innerHeight)/400));if(is2D())PXS=1;renderer.setSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS),false);edgeSize(Math.ceil(innerWidth/PXS),Math.ceil(innerHeight/PXS));camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();camK=is2D()?1:camera.aspect<1.4?Math.pow(1.4/camera.aspect,.75):1;}
 /* 像素描边：仿 three.js RenderPixelatedPass，用法线和深度在棱角处加亮边、轮廓加暗边；人物贴片和透明特效不参与 */
 let rtB,rtN;const nrmMat=new THREE.MeshNormalMaterial();
