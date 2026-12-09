@@ -1155,7 +1155,7 @@ function nearStation(){if(MODE!=='camp'||!P)return null;let b=null,bd=2.3;for(co
 $('hint').onclick=()=>{if(interactRun())return;const st=nearStation();if(st&&running){openStation(st);return;}if(typeof interactAltar==='function'&&running)interactAltar();};
 let DIED=0;
 function loopSplash(t){const f=$('loopFx');$('loopTxt').innerHTML=t;f.style.opacity=1;setTimeout(()=>f.style.opacity=0,1800);}
-function enterCamp(){if(DIED){DIED=0;loopSplash(`第 ${META.loop} 次轮回<br><small style="font-size:16px;color:#8090a0">你在塔下醒来</small>`);}MODE='camp';MW=MH=CAMP_N;AUDIO.stopLoops();AUDIO.playBgm('camp');$('ov').classList.add('hide');$('camp').classList.add('hide');STNOPEN=null;reset();P.x=18.5;P.z=22.5;unstick(P);drawBar(1);running=true;say(`第 ${META.loop||1} 次轮回 · 走到建筑前按 F`);}
+function enterCamp(){if(DIED){DIED=0;}$('ov').classList.add('hide');$('camp').classList.add('hide');AUDIO.stopLoops();goWild();}
 function goWild(){if(!departure)planDeparture();const ld=BAG_SYS.commitDepart();S.tod0=departure.tod0;S.weather=departure.weather;MODE='wild';MW=PMF?PMF.w*2:WILD_N;MH=PMF?PMF.h*2:WILD_N;$('camp').classList.add('hide');STNOPEN=null;reset();BAG_SYS.applyLoadout(ld);drawBar(1);running=true;AUDIO.playBgm('wild');say('搜宝箱，按 X 撤离');}
 $('depart').onclick=()=>{if(!HERO)return;goWild();};
 function reset(){
@@ -1611,7 +1611,7 @@ function update(dt){
   for(const f of FX){f.t+=dt;f.s.material.map=FXA[f.anim][Math.min(3,f.t/f.T*4|0)];f.s.material.opacity=Math.min(1,(f.T-f.t)/f.T*3);if(f.t>=f.T)scene.remove(f.s);}FX=FX.filter(f=>f.t<f.T);
   if(typeof tickAltars==='function')tickAltars(dt);
 }
-function result(h,t){const ov=$('ov');ov.classList.remove('hide');ov.querySelector('h1').textContent=h;ov.querySelector('p').innerHTML=t;ov.querySelector('button').textContent='回营地';}
+function result(h,t){const ov=$('ov');ov.classList.remove('hide');ov.querySelector('h1').textContent=h;ov.querySelector('p').innerHTML=t;ov.querySelector('button').textContent='再战一次';}
 function over(){running=false;P.hp=0;AUDIO.stopLoops();AUDIO.sfx('rin_die');AUDIO.playBgm('defeat');const bm=BAG_SYS.onOver();META.loop=(META.loop||1)+1;saveMeta();DIED=1;setTimeout(()=>result('你倒下了',`背包里的 ${P.bag} 水晶全部遗失……${bm}<br>击倒 ${P.kills} 只宝可梦　最高连杀 ${S.bestCombo||0}`),900);}
 function extract(){finishBounties();running=false;AUDIO.stopLoops();AUDIO.sfx('extract_ok');AUDIO.playBgm('victory');const bm=BAG_SYS.onExtract();META.gem+=P.bag;saveMeta();result(`${NAME()} 撤离成功！`,`带回 ${P.bag} 水晶（其中赏金 ${S.bountyReward||0}，仓库共 ${META.gem}）${bm}<br>用时 ${S.t/60|0}:${(S.t%60|0).toString().padStart(2,'0')}　击倒 ${P.kills} 只宝可梦　最高连杀 ${S.bestCombo||0}`);}
 
@@ -1783,7 +1783,7 @@ function introStep(){if(introI<INTRO.length){$('introTxt').textContent=INTRO[int
 function introEnd(){META.name=($('nm').value||'').trim().slice(0,10);META.seen=1;saveMeta();$('intro').classList.add('hide');enterCamp();}
 $('introGo').onclick=introStep;
 addEventListener('keydown',e=>{if($('intro').classList.contains('hide'))return;if(e.code==='Escape')introEnd();else if(e.code==='Enter'||(e.code==='Space'&&document.activeElement!==$('nm')))introStep();});
-$('go').onclick=()=>{if(!HERO)return;AUDIO.init();if(!META.seen){$('ov').classList.add('hide');$('intro').classList.remove('hide');introI=0;introStep();return;}enterCamp();};
+$('go').onclick=()=>{if(!HERO)return;AUDIO.init();enterCamp();};
 const TIPS=['提示：左键电击，右键十万伏特，空格电光一闪冲刺。','提示：Q 电磁波可以让附近的宝可梦麻痹，E 摔打近身横扫，R 在鼠标处打雷。','提示：1 叫声降低敌人攻击，2 摇尾巴降低敌人防御，3 影子分身，4 高速移动，5 光墙。','提示：铁甲蛹和独角虫蛹挨打会变硬，伤害减半，先打别的。','提示：绿毛虫的吐丝会让你减速，独角虫的毒针会让你中毒。','提示：按 X 可以随时撤离。'];
 let tipI=Math.random()*TIPS.length|0;const tipT=setInterval(()=>{const t=$('tip');if(t&&!$('go').disabled){t.textContent=TIPS[tipI++%TIPS.length];}},3500);
 let LDN=0;const LDT=24;function ldTick(){LDN++;const i=$('ldbar')?.firstChild;if(i)i.style.width=Math.min(100,LDN/LDT*100)+'%';}
